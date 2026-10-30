@@ -139,7 +139,15 @@ services:
   kcc-worker:
     image: ghcr.io/ciromattia/kcc:latest
     container_name: kcc-worker
-    entrypoint: ["/bin/bash", "-c", "sed -i 's/main$/main non-free/' /etc/apt/sources.list && apt-get update -qq && apt-get install -y -qq inotify-tools procps unrar libarchive-tools p7zip-rar && exec bash /scripts/kcc-worker.sh"]
+    entrypoint:
+      - /bin/bash
+      - -c
+      - |
+        echo 'deb http://archive.debian.org/debian bullseye main contrib non-free' > /etc/apt/sources.list
+        echo 'deb http://archive.debian.org/debian-security bullseye-security main contrib non-free' >> /etc/apt/sources.list
+        apt-get -o Acquire::Check-Valid-Until=false update
+        apt-get install -y -qq inotify-tools procps unrar libarchive-tools p7zip-rar
+        exec bash /scripts/kcc-worker.sh
     volumes:
       - {{ arr_config_base }}/arr-scripts:/scripts:ro
       - {{ arr_config_base }}/kcc-in:/kcc-in
