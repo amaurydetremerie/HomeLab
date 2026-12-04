@@ -17,7 +17,10 @@ spec:
     spec:
       containers:
         - name: speedtest-exporter
-          image: miguelndecarvalho/speedtest-exporter:latest
-          imagePullPolicy: Always
+          image: miguelndecarvalho/speedtest-exporter:v3.5.4
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: SPEEDTEST_CACHE_FOR
+              value: "3600"
           ports:
             - containerPort: 9798

@@ -280,48 +280,48 @@ spec:
     - name: speedtest
       rules:
         - alert: SpeedtestDownloadLow
-          expr: speedtest_download_bits_per_second < 2e9
-          for: 15m
+          expr: speedtest_download_bits_per_second < 2e9 and speedtest_up == 1
+          for: 65m
           labels:
             severity: warning
           annotations:
             summary: "Download is low"
             description: "Download speed is {{ $value | humanize }} bit/s"
         - alert: SpeedtestDownloadUltraLow
-          expr: speedtest_download_bits_per_second < 1e9
-          for: 15m
+          expr: speedtest_download_bits_per_second < 1e9 and speedtest_up == 1
+          for: 65m
           labels:
             severity: critical
           annotations:
             summary: "Download is dangerously low"
             description: "Download speed is under {{ $value | humanize }} bit/s"
         - alert: SpeedtestUploadLow
-          expr: speedtest_upload_bits_per_second  < 7e8
-          for: 15m
+          expr: speedtest_upload_bits_per_second < 7e8 and speedtest_up == 1
+          for: 65m
           labels:
             severity: warning
           annotations:
             summary: "Upload is low"
             description: "Upload speed is under {{ $value | humanize }} bit/s"
         - alert: SpeedtestUploadUltraLow
-          expr: speedtest_upload_bits_per_second  < 4e8
-          for: 15m
+          expr: speedtest_upload_bits_per_second < 4e8 and speedtest_up == 1
+          for: 65m
           labels:
             severity: critical
           annotations:
             summary: "Upload is dangerously low"
             description: "Upload speed is under {{ $value | humanize }} bit/s"
         - alert: SpeedtestHighLatency
-          expr: speedtest_ping_latency_milliseconds > 40
-          for: 15m
+          expr: speedtest_ping_latency_milliseconds > 40 and speedtest_up == 1
+          for: 65m
           labels:
             severity: warning
           annotations:
             summary: "Ping high"
             description: "Ping is {{ $value }} ms"
         - alert: SpeedtestHighJitter
-          expr: speedtest_jitter_latency_milliseconds > 5
-          for: 15m
+          expr: speedtest_jitter_latency_milliseconds > 5 and speedtest_up == 1
+          for: 65m
           labels:
             severity: warning
           annotations:
@@ -337,9 +337,9 @@ spec:
             description: "Aucune donnée speedtest depuis plus de 30min"
         - alert: SpeedtestExporterDown
           expr: speedtest_up == 0
-          for: 5m
+          for: 65m
           labels:
             severity: critical
           annotations:
             summary: "Speedtest exporter KO"
-            description: "Speedtest-exporter is down"
+            description: "Les tests speedtest échouent depuis plus d'une heure (voir les logs du pod)"
