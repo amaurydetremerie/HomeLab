@@ -1,5 +1,30 @@
 # Changelog
 
+## v2026.12.04-0f38990
+
+### Speedtest Exporter
+- Ajout de cache pour les résultats
+
+### Applications
+- Ajout de Bazarr
+- Ajout de LiteLLM
+
+### Nextcloud
+- Mise à jour de la configuration, du cron et du deployment
+
+### LiteLLM
+- Support Chat Completions API
+- Support des fournisseurs LLM personnalisés
+- Configuration des modèles (Groq, OpenRouter)
+- Ajout d'un bypass d'authentification
+- Adaptation des health checks
+
+### Infrastructure
+- Correction du support multi-origin
+- Adaptation de l'entrypoint
+- Mise à jour de MySQL 9.7.4
+- Mise à jour du cron
+
 ## v2026.08.25-4fa4dd7
 
 ### Nouvelles applications
