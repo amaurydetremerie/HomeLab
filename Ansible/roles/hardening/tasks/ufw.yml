@@ -35,3 +35,45 @@
 - name: Activer ufw
   community.general.ufw:
     state: enabled
+
+# ── Purge : ne garder que SSH et hardening_ufw_rules ─────────────────────────
+- name: Retirer les règles UFW non définies
+  vars:
+    # Même écriture que « ufw show added »
+    hardening_ufw_wanted: >-
+      {%- set out = ['allow ' ~ hardening_ssh_port ~ '/tcp'] -%}
+      {%- for r in hardening_ufw_rules -%}
+      {%-   set action = r.rule | default('allow') -%}
+      {%-   if r.from_ip is defined or r.to_ip is defined -%}
+      {%-     set _ = out.append(action ~ ' from ' ~ r.from_ip | default('any')
+                ~ ((' to ' ~ r.to_ip | default('any')) if r.to_ip is defined or r.port is defined else '')
+                ~ ((' port ' ~ r.port) if r.port is defined else '')
+                ~ ((' proto ' ~ r.proto) if r.proto is defined else '')) -%}
+      {%-   else -%}
+      {%-     set _ = out.append(action ~ ' ' ~ r.port ~ (('/' ~ r.proto) if r.proto is defined else '')) -%}
+      {%-   endif -%}
+      {%- endfor -%}
+      {{ out | to_json }}
+    hardening_ufw_present: >-
+      {{ hardening_ufw_added.stdout_lines | default([]) | select('match', '^ufw ')
+         | map('regex_replace', "^ufw | comment '.*'$", '') | list }}
+  block:
+    - name: Lister les règles UFW présentes
+      ansible.builtin.command:
+        cmd: ufw show added
+      register: hardening_ufw_added
+      changed_when: false
+      check_mode: false
+
+    # Une règle définie mais introuvable = écriture mal comprise : ne rien supprimer
+    - name: Vérifier que chaque règle définie est reconnue
+      ansible.builtin.assert:
+        that: hardening_ufw_wanted | from_json | difference(hardening_ufw_present) | length == 0
+        fail_msg: "Non reconnues : {{ hardening_ufw_wanted | from_json | difference(hardening_ufw_present) }}"
+      when: not ansible_check_mode
+
+    - name: Supprimer les règles non définies
+      ansible.builtin.command:
+        cmd: "ufw delete {{ item }}"
+      loop: "{{ hardening_ufw_present | difference(hardening_ufw_wanted | from_json) }}"
+      changed_when: true
