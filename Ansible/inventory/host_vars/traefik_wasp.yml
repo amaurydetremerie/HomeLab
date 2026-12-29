@@ -1,11 +1,10 @@
 ---
 # IP côté réseau de gestion (10.0.0.x)
 ansible_host: 10.0.0.182
-# IP côté réseau services (10.100.0.x) — interface de passerelle
-traefik_internal_ip: 10.100.0.1
+# IP côté réseau services (10.100.0.x) — la passerelle est la VIP 10.100.0.1 (group_vars/traefik)
+traefik_internal_ip: 10.100.0.3
 
-# Passerelle DMZ — hardening level 3 (exposé internet via VPS)
-hardening_level: 3
+# UFW, hardening, passerelle et VIP : group_vars/traefik/vars.yml
 
 # ── WireGuard (client) ─────────────────────────────────────────────────────
 wireguard_role: client
@@ -25,15 +24,6 @@ wireguard_peers:
 # ── Traefik ────────────────────────────────────────────────────────────────
 traefik_acme_email: "{{ vault_admin_email }}"
 traefik_download_url: "https://github.com/traefik/traefik/releases/download/v3.7.1/traefik_v3.7.1_linux_amd64.tar.gz"
-gateway: true
-hardening_ufw_forward_policy: "ACCEPT"
 
-hardening_ufw_rules:
-  - port: "80"
-    proto: tcp
-    rule: allow
-  - port: "443"
-    proto: tcp
-    rule: allow
-  - from_ip: "{{ wireguard_peers[0].allowed_ips[0] }}"
-    rule: allow
+# Priorité keepalived — la plus haute l'emporte au démarrage simultané
+gateway_vip_priority: 150

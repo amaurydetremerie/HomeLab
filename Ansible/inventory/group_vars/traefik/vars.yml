@@ -1,0 +1,34 @@
+---
+# Commun à traefik_wasp et traefik_flash : les deux doivent rester équivalents
+
+# Passerelle DMZ — hardening level 3 (exposé internet via VPS)
+hardening_level: 3
+gateway: true
+
+lan_subnet: 10.0.0.0/24
+services_subnet: 10.100.0.0/24
+wireguard_subnet: 10.8.0.0/24
+
+# ── UFW ────────────────────────────────────────────────────────────────────
+# ACCEPT obligatoire : les Traefik routent le trafic des LXC/VM de services_subnet
+hardening_ufw_forward_policy: "ACCEPT"
+
+hardening_ufw_rules:
+  - { port: "80", proto: tcp }
+  - { port: "443", proto: tcp }
+  # Gitea SSH — LAN (le VPS passe par la règle WireGuard)
+  - { port: "2222", proto: tcp, from_ip: "{{ lan_subnet }}" }
+  # API K3S — LAN, et clients Tailscale (vus avec l'IP du LXC tailscale)
+  - { port: "6443", proto: tcp, from_ip: "{{ lan_subnet }}" }
+  - { port: "6443", proto: tcp, from_ip: "{{ hostvars['tailscale'].ansible_host }}" }
+  # VPS via WireGuard : HTTP, Gitea SSH, Graylog UDP 12201, health check 8082
+  - { from_ip: "{{ wireguard_subnet }}" }
+  # Réponses WireGuard du VPS
+  - { proto: udp, from_ip: "{{ vps_public_ip }}" }
+
+# ── IP partagées (keepalived) ──────────────────────────────────────────────
+# Un seul Traefik porte les deux VIP ; l'autre les reprend s'il tombe.
+# Ne jamais donner une VIP comme IP fixe à une machine (VMID 1001 à ne pas réutiliser).
+gateway_vip_enabled: true
+gateway_vip_lan: 10.0.0.200          # Passerelle de la route 10.100.0.0/24 sur la FRITZ!Box
+gateway_vip_services: 10.100.0.1     # Passerelle des LXC/VM

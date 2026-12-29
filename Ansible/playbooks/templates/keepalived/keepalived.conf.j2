@@ -1,0 +1,33 @@
+# {{ ansible_managed }}
+# Les deux VIP basculent ensemble : l'aller et le retour passent toujours par le même Traefik
+global_defs {
+    router_id {{ inventory_hostname }}
+}
+
+vrrp_sync_group GATEWAY {
+    group {
+        LAN
+        SERVICES
+    }
+}
+
+{% for name, iface, vrid, own, peer, vip in [
+  ('LAN', 'eth0', 83, ansible_host, hostvars[traefik_peer].ansible_host, gateway_vip_lan),
+  ('SERVICES', 'eth1', 101, traefik_internal_ip, hostvars[traefik_peer].traefik_internal_ip, gateway_vip_services)] %}
+vrrp_instance {{ name }} {
+    state BACKUP
+    nopreempt               # Pas de seconde coupure quand l'hôte en panne revient
+    interface {{ iface }}
+    virtual_router_id {{ vrid }}
+    priority {{ gateway_vip_priority }}
+    advert_int 1
+    unicast_src_ip {{ own }}
+    unicast_peer {
+        {{ peer }}
+    }
+    virtual_ipaddress {
+        {{ vip }}/32 dev {{ iface }}
+    }
+}
+
+{% endfor %}

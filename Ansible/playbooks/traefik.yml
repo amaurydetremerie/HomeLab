@@ -5,29 +5,138 @@
 # Prérequis vault :
 #   vault_traefik_my_auth, vault_traefik_basic_auth
 #
-# Config : host_vars/traefik.yml
+# Config : group_vars/traefik/vars.yml (commun), host_vars/traefik_*.yml
 # Templates : playbooks/templates/traefik/
 #
 # Utilisation :
-#   ansible-playbook playbooks/traefik.yml
+#   ansible-playbook playbooks/traefik.yml                          # un hôte à la fois, Flash d'abord
+#   ansible-playbook playbooks/traefik.yml -e target=traefik_flash  # un seul hôte
 #   ansible-playbook playbooks/traefik.yml --tags config    # configs uniquement, sans toucher au binaire
 
 - name: Deploy Traefik
   hosts: "{{ target | default('traefik') }}"
   gather_facts: false
   become: true
+  # Un hôte à la fois : un échec sur le premier protège le second
+  serial: 1
+  order: reverse_inventory
   vars:
     traefik_src:        "{{ playbook_dir }}/../../Traefik"
     traefik_config_dir: /etc/Homelab/Traefik
     traefik_acme_dir:   /etc/traefik
     traefik_log_dir:    /var/log/traefik
+    traefik_peer:       "{{ groups['traefik'] | difference([inventory_hostname]) | first }}"
+    # Évite de retélécharger (et de redémarrer Traefik) quand la version est déjà la bonne
+    traefik_installed:  "{{ (traefik_current.stdout | default('') | regex_search('Version:\\s+(\\S+)', '\\1') | default(['absent'], true)) | first }}"
+    traefik_up_to_date: "{{ ('/v' ~ traefik_installed ~ '/') in traefik_download_url | default('') }}"
   tasks:
     # ── Dépendances ──────────────────────────────────────────────────────────
     - name: Install dependencies
       ansible.builtin.apt:
-        name: [jq, curl, iptables, iptables-persistent]
+        name: [jq, curl, iptables, ufw]
         state: present
         update_cache: false
+
+    # ── Pare-feu et NAT (UFW) ────────────────────────────────────────────────
+    # iptables-persistent est incompatible avec ufw sur Debian 12 : UFW gère aussi le NAT
+    - name: NAT des réseaux de services dans UFW (gateway uniquement)
+      ansible.builtin.blockinfile:
+        path: /etc/ufw/before.rules
+        insertbefore: BOF
+        marker: "# {mark} ANSIBLE NAT"
+        block: |
+          *nat
+          :POSTROUTING ACCEPT [0:0]
+          -F POSTROUTING
+          # TCP vers le LAN sans SYN = réponse ou connexion reprise après bascule : ne pas réécrire la source
+          -A POSTROUTING -s {{ services_subnet }} -d {{ lan_subnet }} -p tcp ! --syn -j RETURN
+          -A POSTROUTING -s {{ services_subnet }} ! -d {{ services_subnet }} -j MASQUERADE
+          COMMIT
+      when: gateway | default(false) | bool
+      notify: Reload firewall
+
+    - name: Autoriser VRRP depuis l'autre Traefik
+      ansible.builtin.blockinfile:
+        path: /etc/ufw/before.rules
+        insertbefore: '^COMMIT'
+        marker: "# {mark} ANSIBLE VRRP"
+        block: |
+          -A ufw-before-input -p 112 -s {{ hostvars[traefik_peer].ansible_host }} -j ACCEPT
+          -A ufw-before-input -p 112 -s {{ hostvars[traefik_peer].traefik_internal_ip }} -j ACCEPT
+        state: "{{ 'present' if gateway_vip_enabled | bool else 'absent' }}"
+      notify: Reload firewall
+
+    - name: Appliquer UFW (rôle hardening)
+      ansible.builtin.include_role:
+        name: hardening
+        tasks_from: ufw.yml
+
+    - name: Lister les services
+      ansible.builtin.service_facts:
+
+    # nftables.service vide toutes les règles au démarrage, sans ordre garanti avec ufw.
+    # Ne pas l'arrêter : son arrêt vide aussi les règles.
+    - name: Désactiver nftables.service au démarrage
+      ansible.builtin.systemd:
+        name: nftables
+        enabled: false
+      when: (ansible_facts.services['nftables.service'] | default({})).status | default('') == 'enabled'
+
+    - name: Appliquer le pare-feu maintenant
+      ansible.builtin.meta: flush_handlers
+
+    # ── IP partagées (keepalived) ────────────────────────────────────────────
+    - name: Configurer keepalived
+      when: gateway_vip_enabled | bool
+      block:
+        - name: Vérifier qu'aucune VIP n'est aussi une IP fixe
+          ansible.builtin.assert:
+            that:
+              - gateway_vip_services not in groups['traefik'] | map('extract', hostvars, 'traefik_internal_ip')
+              - gateway_vip_lan not in groups['traefik'] | map('extract', hostvars, 'ansible_host')
+            fail_msg: "Une VIP est encore l'IP fixe d'un Traefik — modifier d'abord le LXC et traefik_internal_ip"
+
+        - name: Lire les adresses réelles des deux Traefik
+          ansible.builtin.command:
+            cmd: ip -4 -o addr show
+          loop: "{{ groups['traefik'] }}"
+          delegate_to: "{{ item }}"
+          register: traefik_addrs
+          changed_when: false
+          check_mode: false
+          ignore_unreachable: true     # L'autre Traefik peut être arrêté
+
+        # keepalived pose les VIP en /32 ; un /24 est une IP fixe → conflit d'adresses
+        - name: Refuser de démarrer si une VIP est encore une IP fixe sur un Traefik
+          ansible.builtin.assert:
+            that:
+              - (' ' ~ gateway_vip_services ~ '/24') not in (item.stdout | default(''))
+              - (' ' ~ gateway_vip_lan ~ '/24') not in (item.stdout | default(''))
+            fail_msg: "{{ item.item }} porte encore une VIP en IP fixe"
+          loop: "{{ traefik_addrs.results }}"
+          loop_control:
+            label: "{{ item.item }}"
+
+        - name: Installer keepalived
+          ansible.builtin.apt:
+            name: keepalived
+            state: present
+
+        - name: Déployer keepalived.conf
+          ansible.builtin.template:
+            src: templates/keepalived/keepalived.conf.j2
+            dest: /etc/keepalived/keepalived.conf
+            owner: root
+            group: root
+            mode: '0640'
+            validate: keepalived --config-test --use-file %s
+          notify: Reload keepalived
+
+        - name: Activer keepalived
+          ansible.builtin.systemd:
+            name: keepalived
+            enabled: true
+            state: started
 
     # ── Utilisateur et répertoires ───────────────────────────────────────────
     - name: Create traefik group
@@ -53,17 +162,6 @@
         reload: true
       when: gateway | default(false) | bool
 
-    - name: MASQUERADE 10.100.0.0/24 → 0.0.0.0/0 (gateway uniquement)
-      ansible.builtin.iptables:
-        table: nat
-        chain: POSTROUTING
-        source: 10.100.0.0/24
-        destination: 0.0.0.0/0
-        jump: MASQUERADE
-        state: present
-      when: gateway | default(false) | bool
-      notify: Save iptables
-
     - name: Create directories
       ansible.builtin.file:
         path: "{{ item.path }}"
@@ -79,12 +177,21 @@
         - { path: "{{ traefik_config_dir }}/traefik_dynamic" }
 
     # ── Binaire (conditionnel) ───────────────────────────────────────────────
+    - name: Lire la version de Traefik installée
+      ansible.builtin.command:
+        cmd: /usr/local/bin/traefik version
+      register: traefik_current
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      tags: binary
+
     - name: Download Traefik binary
       ansible.builtin.get_url:
         url: "{{ traefik_download_url }}"
         dest: /tmp/traefik.tar.gz
         checksum: "{{ traefik_checksum | default(omit) }}"
-      when: traefik_download_url is defined
+      when: traefik_download_url is defined and not traefik_up_to_date
       tags: binary
       notify: Restart traefik
 
@@ -97,7 +204,7 @@
         owner: root
         group: traefik
         mode: '0750'
-      when: traefik_download_url is defined
+      when: traefik_download_url is defined and not traefik_up_to_date
       tags: binary
       notify: Restart traefik
 
@@ -172,6 +279,11 @@
         name: traefik
         state: restarted
 
-    - name: Save iptables
-      ansible.builtin.shell:
-        cmd: mkdir -p /etc/iptables && iptables-save > /etc/iptables/rules.v4
+    - name: Reload firewall
+      community.general.ufw:
+        state: reloaded
+
+    - name: Reload keepalived
+      ansible.builtin.systemd:
+        name: keepalived
+        state: reloaded

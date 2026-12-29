@@ -12,6 +12,10 @@ log:
 accessLog:
   filePath: /var/log/traefik/access.log
 
+# Health check de Traefik-Edge (via WireGuard) — http://<ip>:8082/ping
+ping:
+  entryPoint: ping
+
 providers:
   file:
     directory: /etc/Homelab/Traefik/traefik_dynamic
@@ -33,6 +37,8 @@ entryPoints:
   # Gitea SSH : forwarded vers 10.100.0.100:2222
   giteassh:
     address: ":2222"
+  ping:
+    address: ":8082"
 
 experimental:
   plugins:
