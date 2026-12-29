@@ -55,8 +55,6 @@ stringData:
           - https://hades.wiserisk.be
           - https://hermes.syncthing.wiserisk.be
           - https://hades.syncthing.wiserisk.be
-          - https://adguard.vps.wiserisk.be
-          - https://unbound.vps.wiserisk.be
           - https://wireguard.vps.wiserisk.be
           - https://traefik.vps.wiserisk.be
           - https://lldap.vps.wiserisk.be
@@ -144,7 +142,7 @@ stringData:
       static_configs:
         - targets:
           # Network
-          - 10.0.0.1     # asuswrt_merlin
+          - 10.0.0.1     # fritzbox
           - 10.0.0.75    # zyxel_xgs1250
           # iLO
           - 10.0.0.45    # ilo_flash
@@ -153,15 +151,17 @@ stringData:
           - 10.0.0.81    # proxmox_flash
           - 10.0.0.82    # proxmox_wasp
           # Traefik LXC
-          # Not created - 10.0.0.192   # traefik_flash
-          # Not created - 10.100.0.2   # traefik_flash internal
+          - 10.0.0.192   # traefik_flash
+          - 10.100.0.2   # traefik_flash internal
           - 10.0.0.182   # traefik_wasp
-          - 10.100.0.1   # traefik_wasp internal
+          - 10.100.0.3   # traefik_wasp internal
+          - 10.0.0.200   # traefik VIP LAN (keepalived)
+          - 10.100.0.1   # traefik VIP services (keepalived)
           # AdGuard LXC
-          # Not created - 10.0.0.191   # adguard_flash
+          - 10.0.0.191   # adguard_flash
           - 10.0.0.181   # adguard_wasp
           # Unbound LXC
-          # Not created - 10.0.0.190   # unbound_flash
+          - 10.0.0.190   # unbound_flash
           - 10.0.0.180   # unbound_wasp
           # HAOS
           - 10.0.0.95    # home_assistant

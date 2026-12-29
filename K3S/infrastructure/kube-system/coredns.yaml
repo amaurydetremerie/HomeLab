@@ -8,6 +8,6 @@ data:
     home:53 {
         errors
         cache 30
-        forward . 10.0.0.181
-      # forward . 10.0.0.181 10.0.0.191  # adguard_flash once deployed
+        # FRITZ!Box : ses deux DNS doivent être les AdGuard internes (10.0.0.181 et 10.0.0.191)
+        forward . 10.0.0.1
     }
