@@ -78,6 +78,7 @@
       retries: 10
       delay: 3
       until: "'running' in lxc_status.stdout"
+      check_mode: false   # lecture seule : sans elle, --check attend pour rien
       changed_when: false
 
     - name: Copier la clé publique dans un fichier temporaire

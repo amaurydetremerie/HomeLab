@@ -9,7 +9,9 @@
     node: "{{ proxmox_node }}"
     vmid: "{{ item.vmid }}"
     hostname: "{{ item.hostname }}"
-    description: "{{ item.description | default('') }}"
+    # Proxmox stocke la description avec un saut de ligne final : sans lui, le module voit
+    # toujours une différence, renvoie toute la config et net0 reçoit une nouvelle MAC.
+    description: "{{ (item.description ~ '\n') if item.description | default('') else omit }}"
     cores: "{{ item.cores | default(1) }}"
     memory: "{{ item.memory | default(512) }}"
     swap: "{{ item.swap | default(0) }}"
@@ -25,13 +27,13 @@
       {%- else -%}
         {{ proxmox_lxc_ostemplate }}
       {%- endif -%}
+    nameserver: "{{ item.nameserver | default(omit) }}"
     netif: "{{ item.netif }}"
     mounts: "{{ (item.mounts | default({}) | dict2items | rejectattr('value', 'match', '^/') | items2dict) or omit }}"
     unprivileged: "{{ item.unprivileged | default(true) }}"
     features: "{{ item.features | default(omit) }}"
     startup: "{{ item.startup | default(omit) }}"
     onboot: "{{ item.onboot | default(true) }}"
-    cmode: "{{ item.cmode | default('tty') }}"
     password: "{{ vault_root_password }}"
     state: present
   loop: "{{ proxmox_lxc }}"

@@ -13,6 +13,7 @@
   delegate_to: localhost
   become: false
   register: _aplinfo
+  check_mode: false   # lecture seule : nécessaire aux tâches suivantes en --check
   when: proxmox_lxc | length > 0
 
 - name: Resolve latest template for {{ proxmox_lxc_package }}

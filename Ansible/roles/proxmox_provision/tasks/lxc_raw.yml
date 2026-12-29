@@ -22,11 +22,15 @@
     label: "vmid={{ item.vmid }} -{{ item.key }} {{ item.value }}"
   changed_when: true
 
+# Ligne par ligne, sans marqueurs : Proxmox prend les lignes « # » pour la description
+# du container et les déplace, ce qui dupliquerait le bloc à chaque exécution.
 - name: Add raw directives to LXC configs
-  ansible.builtin.blockinfile:
-    path: "/etc/pve/lxc/{{ item.vmid }}.conf"
-    marker: "# {mark} ANSIBLE MANAGED BLOCK"
-    block: "{{ item.lxc_raw | join('\n') }}"
-  loop: "{{ proxmox_lxc | selectattr('lxc_raw', 'defined') | list }}"
+  ansible.builtin.lineinfile:
+    path: "/etc/pve/lxc/{{ item.0.vmid }}.conf"
+    line: "{{ item.1 }}"
+    insertbefore: '^\['   # avant les sections de snapshot, sinon en fin de fichier
+    firstmatch: true
+    unsafe_writes: true   # /etc/pve (pmxcfs) refuse certains chmod/chown
+  loop: "{{ proxmox_lxc | subelements('lxc_raw', skip_missing=True) }}"
   loop_control:
-    label: "{{ item.hostname }} (vmid={{ item.vmid }})"
+    label: "{{ item.0.hostname }} (vmid={{ item.0.vmid }}) {{ item.1 }}"
