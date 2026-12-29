@@ -1,5 +1,52 @@
 # Changelog
 
+## v2026.12.29-56cfd50
+
+### K3S
+- Mise en conformité de CoreDNS et Prometheus avec la nouvelle topologie réseau
+- Correction de la registry et StorageClass déployées
+
+### Alerting & Monitoring
+- Alertes par email pour les défaillances Proxmox et PBS
+- Limitation de la taille et de la rétention des logs
+
+### Réseau
+- Basculement du trafic entre les tunnels Wasp et Flash sur le VPS
+- Partage des IPs de passerelle entre les deux nœuds avec keepalived
+- DNS : chaque AdGuard utilise les deux résolveurs Unbound
+- Tailscale : forwarding de ports vers Hades avec iptables
+- Suppression d'AdGuard et Unbound du VPS
+
+### Traefik
+- Nettoyage des configurations dynamiques absentes du dépôt
+
+### Proxmox & PBS
+- Token d'audit en lecture seule pour Proxmox
+- Mise en conformité des définitions Flash et Wasp avec les guests en production
+- Correction des commandes proxmox-backup-manager et permissions des tokens
+- Provisionnement idempotent des LXC, ISO et stockage
+
+### Gitea & Services
+- Préservation des secrets générés lors du déploiement app.ini
+- Correction du login JellyGlance et conservation des paramètres Prowlarr
+- Source apt deb822 pour Jellyfin
+- Authelia : historique de connexion de 30 jours et cache Basic Auth
+
+### TrueNAS
+- Gestion des partages, snapshots et réplication vers Hades
+
+### Sécurité
+- Suppression des règles UFW non déclarées en Ansible
+- Activation des mises à jour Debian automatiques partout
+
+### Ansible & Automation
+- Réécriture du playbook de mise à jour
+- Escalade de privilèges explicite
+- Arrêt du déploiement automatique des playbooks Proxmox en CI
+
+### Documentation
+- Mise à jour des notes routeur, DNS et Tailscale
+
 ## v2026.12.04-0f38990
 
 ### Speedtest Exporter
