@@ -1,0 +1,3 @@
+---
+# Les appels API contiennent la clé : ne pas les écrire dans le journal de la machine qui les lance
+ansible_no_target_syslog: true

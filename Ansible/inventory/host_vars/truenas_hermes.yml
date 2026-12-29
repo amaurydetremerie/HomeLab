@@ -23,39 +23,110 @@ truenas_zvols:
     size: 500G
 
 # --- NFS ---
+# mapall : tous les accès se font sous cet utilisateur (requis par les LXC et les pods)
+# 10.100.0.153 : réservé au futur K3S-Worker-02
 truenas_nfs_shares:
   - path: /mnt/Hermes/Seedbox
     networks: ["10.100.0.0/24"]
+    mapall_user: root
+    mapall_group: root
     comment: "Seedbox — réseau services"
   - path: /mnt/Hermes/Git
-    networks: [ "10.100.0.0/24" ]
+    networks: ["10.100.0.0/24"]
+    mapall_user: root
+    mapall_group: root
     comment: "Git — réseau services"
+  - path: /mnt/Hermes/Nas
+    networks: ["10.100.0.0/24"]
+    mapall_user: root
+    mapall_group: root
+    comment: "NAS — monté par Nextcloud"
   - path: /mnt/Hermes/K3S
-    hosts: ["10.100.0.151", "10.100.0.152"]
+    hosts: ["10.100.0.151", "10.100.0.152", "10.100.0.153"]
+    mapall_user: root
+    mapall_group: root
     comment: "K3S storage — K3S nodes uniquement"
+  - path: /mnt/Hermes/K3S/prometheus
+    hosts: ["10.100.0.151", "10.100.0.152", "10.100.0.153"]
+    mapall_user: root
+    mapall_group: root
+    comment: "Prometheus — K3S nodes uniquement"
+  - path: /mnt/Hermes/K3S/mongodb-data
+    hosts: ["10.100.0.151", "10.100.0.152", "10.100.0.153"]
+    mapall_user: netdata
+    mapall_group: root
+    comment: "MongoDB (Graylog) — K3S nodes uniquement"
   - path: /mnt/Hermes/K3S-Secure
-    hosts: ["10.100.0.151", "10.100.0.152"]
+    hosts: ["10.100.0.151", "10.100.0.152", "10.100.0.153"]
+    mapall_user: root
+    mapall_group: root
     comment: "K3S storage sécurisé — K3S nodes uniquement"
-
-# --- SMB ---
-truenas_smb_users:
-  - username: nasuser
-    password: "{{ vault_truenas_hermes_smb_password }}"
-    full_name: "NAS User"
-
-truenas_smb_shares:
-  - name: Media
-    path: /mnt/Hermes/Seedbox
-    comment: "Seedbox files"
-  - name: Nas
-    path: /mnt/Hermes/Nas
-    comment: "NAS storage"
 
 # --- iSCSI (PBS) ---
 truenas_iscsi:
-  portal_ip: "0.0.0.0"
+  portal_ip: "10.100.0.10"
   portal_port: 3260
   initiator_auth_network: ["10.0.0.80/32"]    # PBS VM
   extent_name: pbs
   extent_disk: "zvol/Hermes/ISCI/pbs"
   target_name: pbs
+
+# --- Instantanés (truenas_snapshots.yml) ---
+truenas_snapshot_tasks:
+  - dataset: Hermes/Git                                      # Gitea : dépôts + base SQLite, seule sauvegarde
+    keep: 2
+    keep_unit: WEEK
+    schedule: { minute: "0", hour: "2", dom: "*", month: "*", dow: "*" }
+  - dataset: Hermes/K3S
+    recursive: true
+    keep: 2
+    keep_unit: DAY
+    schedule: { minute: "0", hour: "*", dom: "*", month: "*", dow: "*" }
+  - dataset: Hermes/K3S-Secure
+    recursive: true
+    keep: 2
+    keep_unit: DAY
+    schedule: { minute: "0", hour: "*", dom: "*", month: "*", dow: "*" }
+  - dataset: Hermes/Nas
+    keep: 4
+    keep_unit: WEEK
+    schedule: { minute: "0", hour: "0", dom: "*", month: "*", dow: "sun" }
+  - dataset: Hermes/ISCI
+    recursive: true
+    keep: 4
+    keep_unit: MONTH
+    schedule: { minute: "0", hour: "0", dom: "1", month: "*", dow: "*" }
+
+# --- Réplications vers Hades ---
+truenas_replications:
+  - name: "Hermes/Git - Hades/Backup/Git"
+    ssh_connection: "Truenas Scale External"
+    sources: [Hermes/Git]
+    target: Hades/Backup/Git
+    keep: 2
+    keep_unit: MONTH
+  - name: "Hermes/K3S-Secure,Hermes/K3S - Hades/Backup/Hourly"
+    ssh_connection: "Truenas Scale External"
+    sources: [Hermes/K3S-Secure, Hermes/K3S]
+    target: Hades/Backup/Hourly
+    recursive: true
+    keep: 2
+    keep_unit: WEEK
+    keep_longer:                                             # seule sauvegarde des données K3S
+      - schedule: { minute: "0", hour: "0", dom: "*", month: "*", dow: "*" }     # une copie par jour
+        lifetime_value: 3
+        lifetime_unit: MONTH
+      - schedule: { minute: "0", hour: "0", dom: "1", month: "*", dow: "*" }     # une copie par mois
+        lifetime_value: 1
+        lifetime_unit: YEAR
+  - name: "Hermes/Nas - Hades/Backup/Weekly"
+    ssh_connection: "Truenas Scale External"
+    sources: [Hermes/Nas]
+    target: Hades/Backup/Weekly
+  - name: "Hermes/ISCI - Hades/Backup/Monthly"
+    ssh_connection: "Truenas Scale External"
+    sources: [Hermes/ISCI]
+    target: Hades/Backup/Monthly
+    recursive: true
+    keep: 1
+    keep_unit: YEAR

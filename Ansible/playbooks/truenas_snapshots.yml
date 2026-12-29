@@ -1,0 +1,105 @@
+---
+# Instantanés périodiques et réplications TrueNAS via API REST (v2.0)
+# Crée ce qui manque ; ne modifie pas une tâche existante (reconnue par dataset ou par nom)
+# Prérequis : pool et datasets (truenas_pool.yml), connexion SSH créée dans l'UI pour les réplications
+#
+# ansible-playbook playbooks/truenas_snapshots.yml --limit truenas_hermes
+# ansible-playbook playbooks/truenas_snapshots.yml --limit truenas_hermes --tags snapshots    # sans réplication
+
+- name: Configure TrueNAS snapshots and replications
+  hosts: truenas
+  gather_facts: false
+  connection: local
+  vars:
+    truenas_api_base: "https://{{ ansible_host }}/api/v2.0"
+  module_defaults:
+    ansible.builtin.uri:
+      headers:
+        Authorization: "Bearer {{ truenas_api_key }}"
+      validate_certs: false
+  tasks:
+    - name: Get existing snapshot tasks
+      ansible.builtin.uri:
+        url: "{{ truenas_api_base }}/pool/snapshottask"
+        method: GET
+      register: existing_snapshot_tasks
+      check_mode: false
+      tags: [snapshots, replications]
+
+    - name: Create snapshot tasks
+      ansible.builtin.uri:
+        url: "{{ truenas_api_base }}/pool/snapshottask"
+        method: POST
+        body_format: json
+        body:
+          dataset: "{{ item.dataset }}"
+          recursive: "{{ item.recursive | default(false) }}"
+          lifetime_value: "{{ item.keep }}"
+          lifetime_unit: "{{ item.keep_unit }}"
+          naming_schema: "auto-%Y-%m-%d_%H-%M"
+          schedule: "{{ item.schedule }}"
+          enabled: true
+      loop: "{{ truenas_snapshot_tasks | default([]) }}"
+      loop_control:
+        label: "{{ item.dataset }}"
+      when: item.dataset not in (existing_snapshot_tasks.json | map(attribute='dataset') | list)
+      changed_when: true
+      tags: snapshots
+
+    - name: Get snapshot task IDs
+      ansible.builtin.uri:
+        url: "{{ truenas_api_base }}/pool/snapshottask"
+        method: GET
+      register: snapshot_tasks
+      check_mode: false
+      tags: replications
+
+    - name: Get existing replications
+      ansible.builtin.uri:
+        url: "{{ truenas_api_base }}/replication"
+        method: GET
+      register: existing_replications
+      check_mode: false
+      no_log: true
+      tags: replications
+
+    - name: Get SSH connections
+      ansible.builtin.uri:
+        url: "{{ truenas_api_base }}/keychaincredential"
+        method: GET
+      register: ssh_connections
+      check_mode: false
+      no_log: true                    # contient des clés privées
+      tags: replications
+
+    # Déclenchée après chaque instantané des tâches associées (auto)
+    - name: Create replications
+      ansible.builtin.uri:
+        url: "{{ truenas_api_base }}/replication"
+        method: POST
+        body_format: json
+        body:
+          name: "{{ item.name }}"
+          direction: PUSH
+          transport: SSH+NETCAT
+          netcat_active_side: REMOTE
+          ssh_credentials: "{{ ssh_connections.json | selectattr('type', 'equalto', 'SSH_CREDENTIALS') | selectattr('name', 'equalto', item.ssh_connection) | map(attribute='id') | first }}"
+          source_datasets: "{{ item.sources }}"
+          target_dataset: "{{ item.target }}"
+          recursive: "{{ item.recursive | default(false) }}"
+          periodic_snapshot_tasks: "{{ snapshot_tasks.json | selectattr('dataset', 'in', item.sources) | map(attribute='id') | list }}"
+          auto: true
+          readonly: SET
+          large_block: true
+          compressed: true
+          retention_policy: "{{ 'CUSTOM' if item.keep is defined else 'NONE' }}"
+          lifetime_value: "{{ item.keep | default(none) }}"
+          lifetime_unit: "{{ item.keep_unit | default(none) }}"
+          lifetimes: "{{ item.keep_longer | default([]) }}"
+          enabled: true
+      loop: "{{ truenas_replications | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+      when: item.name not in (existing_replications.json | map(attribute='name') | list)
+      changed_when: true
+      tags: replications

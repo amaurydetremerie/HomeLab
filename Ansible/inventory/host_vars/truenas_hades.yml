@@ -2,3 +2,6 @@
 ansible_host: 192.168.188.35
 tailscale_ip: 100.112.75.97
 truenas_api_key: "{{ vault_truenas_hades_api_key }}"
+# Hades est joignable seulement par Tailscale : les appels API partent du LXC Tailscale
+truenas_api_host: "{{ tailscale_ip }}"
+truenas_api_via: tailscale
