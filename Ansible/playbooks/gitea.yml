@@ -82,6 +82,17 @@
         force: false
       notify: Restart gitea
 
+    # Secrets générés par Gitea : les reprendre, sinon les sessions OAuth sont invalidées
+    - name: Lire la configuration Gitea existante
+      ansible.builtin.command:
+        cmd: cat /etc/gitea/app.ini
+      register: gitea_ini_current
+      changed_when: false
+      # Absente à la première installation ; toute autre erreur doit arrêter le playbook
+      failed_when: gitea_ini_current.rc != 0 and 'No such file' not in gitea_ini_current.stderr
+      check_mode: false
+      no_log: true
+
     - name: Deploy Gitea config
       ansible.builtin.template:
         src: templates/gitea/app.ini.j2
