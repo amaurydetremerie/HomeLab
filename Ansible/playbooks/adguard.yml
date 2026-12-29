@@ -20,6 +20,7 @@
 - name: Install AdGuard Home
   hosts: "{{ target | default('adguard') }}"
   gather_facts: false
+  become: true
   tasks:
     - name: Check if AdGuard binary exists
       ansible.builtin.stat:
@@ -76,6 +77,7 @@
 - name: Configure AdGuard Home
   hosts: "{{ target | default('adguard') }}"
   gather_facts: false
+  become: true
   tasks:
     - name: Configure upstream DNS (Unbound)
       ansible.builtin.uri:

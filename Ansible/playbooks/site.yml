@@ -40,7 +40,7 @@
 # AUTO  : user wiserisk + ansible, SSH key-only, root SSH désactivé, fail2ban
 #         Pré-requis : clé SSH root copiée (ssh-copy-id root@10.0.0.81 + .82)
 #         Après ce play : ansible_user=ansible sur tous les hyperviseurs
-- ansible.builtin.include_playbook: hardening.yml
+- import_playbook: hardening.yml
   vars:
     target: proxmox_hypervisors
 
@@ -103,7 +103,7 @@
 #         Hosts avec accès internet direct (pas de dépendance traefik)
 #         Pré-requis : clé SSH root copiée sur PBS (ssh-copy-id root@10.0.0.80)
 #         Après ce play : ansible_user=ansible sur proxmox_pbs + traefik + unbound + adguard + vps
-- ansible.builtin.include_playbook: hardening.yml
+- import_playbook: hardening.yml
   vars:
     target: "proxmox_pbs:traefik:unbound:adguard:vps"
 
@@ -116,7 +116,7 @@
 #         Nécessite traefik actif (IP forwarding) pour apt
 #         Pré-requis : clé SSH root copiée sur K3S VMs (ssh-copy-id root@10.100.0.151 + .152)
 #         Après ce play : ansible_user=ansible sur tous les linux_managed
-- ansible.builtin.include_playbook: hardening.yml
+- import_playbook: hardening.yml
   vars:
     target: "linux_managed:!traefik:!unbound:!adguard:!vps"
 
