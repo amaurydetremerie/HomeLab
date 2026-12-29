@@ -15,7 +15,6 @@ jobs:
       adguard: ${{ steps.check.outputs.adguard }}
       authelia: ${{ steps.check.outputs.authelia }}
       lldap: ${{ steps.check.outputs.lldap }}
-      proxmox: ${{ steps.check.outputs.proxmox }}
       gitea: ${{ steps.check.outputs.gitea }}
       semaphore: ${{ steps.check.outputs.semaphore }}
       k3s: ${{ steps.check.outputs.k3s }}
@@ -57,9 +56,6 @@ jobs:
                                '^Ansible/playbooks/templates/authelia/'
           detect lldap         '^Ansible/playbooks/lldap\.yml' \
                                '^Ansible/playbooks/files/lldap/'
-          detect proxmox       '^Ansible/playbooks/proxmox' \
-                               '^Ansible/inventory/host_vars/flash' \
-                               '^Ansible/inventory/host_vars/wasp'
           detect gitea         '^Ansible/playbooks/gitea\.yml' \
                                '^Ansible/inventory/host_vars/gitea\.yml' \
                                '^Ansible/playbooks/templates/gitea/'
@@ -81,7 +77,6 @@ jobs:
       needs.detect.outputs.adguard == 'true' ||
       needs.detect.outputs.authelia == 'true' ||
       needs.detect.outputs.lldap == 'true' ||
-      needs.detect.outputs.proxmox == 'true' ||
       needs.detect.outputs.gitea == 'true' ||
       needs.detect.outputs.semaphore == 'true' ||
       needs.detect.outputs.k3s == 'true'
@@ -146,14 +141,6 @@ jobs:
             -H "Authorization: Bearer ${SEMAPHORE_TOKEN}" \
             -H "Content-Type: application/json" \
             -d "{\"template_id\": ${{ secrets.SEMAPHORE_TEMPLATE_LLDAP }}, \"message\": \"Auto: ${{ github.sha }}\"}"
-
-      - name: Trigger proxmox
-        if: needs.detect.outputs.proxmox == 'true'
-        run: |
-          curl -sf -X POST "${SEMAPHORE_BASE_URL}/api/project/${SEMAPHORE_PROJECT_ID}/tasks" \
-            -H "Authorization: Bearer ${SEMAPHORE_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d "{\"template_id\": ${{ secrets.SEMAPHORE_TEMPLATE_PROXMOX }}, \"message\": \"Auto: ${{ github.sha }}\"}"
 
       - name: Trigger gitea
         if: needs.detect.outputs.gitea == 'true'
