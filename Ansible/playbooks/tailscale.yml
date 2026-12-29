@@ -1,9 +1,9 @@
 ---
-# Tailscale — LXC tailscale (10.100.0.220) sur Wasp
+# Tailscale — LXC tailscale (10.100.0.220) sur Flash
 # Rôles : exit node + subnet router (10.0.0.0/24, 10.100.0.0/24)
-#         + port forwarding socat vers services Hades (routes acceptées depuis tailscale_hades)
+#         + redirection de ports iptables vers Hades (routes acceptées depuis tailscale_hades)
 #
-# Le LXC doit avoir nesting=1 + lxc_raw TUN device (défini dans proxmox_wasp.yml)
+# Le LXC doit avoir nesting=1 + lxc_raw TUN device (défini dans proxmox_flash.yml)
 #
 # Prérequis vault :
 #   vault_tailscale_auth_key  (clé réutilisable — https://login.tailscale.com/admin/settings/keys)
@@ -74,6 +74,7 @@
       register: ts_status_raw
       changed_when: false
       failed_when: false
+      check_mode: false
 
     - name: Parse Tailscale backend state
       ansible.builtin.set_fact:
@@ -94,50 +95,78 @@
       when: not ts_connected
       no_log: true
 
-    - name: Update Tailscale config (si déjà connecté)
+    - name: Lire les préférences Tailscale
       ansible.builtin.command:
-        cmd: "tailscale up {{ ts_routes_flag }} {{ ts_exit_flag }} {{ ts_accept_flag }}"
+        cmd: tailscale debug prefs
+      register: ts_prefs_raw
+      changed_when: false
+      check_mode: false
       when: ts_connected
-      register: ts_up_result
-      changed_when: ts_up_result.stdout != ''
 
-    # ── Port forwarding socat (conditionnel) ────────────────────────────────
-    - name: Install socat
+    # `tailscale set` ne touche qu'aux options données, contrairement à `tailscale up`
+    - name: Update Tailscale config (si déjà connecté et différente)
+      ansible.builtin.command:
+        cmd: >-
+          tailscale set
+          --advertise-routes={{ _routes | join(',') }}
+          --advertise-exit-node={{ tailscale_exit_node | default(false) | bool | lower }}
+          --accept-routes={{ tailscale_accept_routes | default(false) | bool | lower }}
+      vars:
+        _prefs: "{{ ts_prefs_raw.stdout | from_json }}"
+        _exit_routes: "{{ ['0.0.0.0/0', '::/0'] if tailscale_exit_node | default(false) | bool else [] }}"
+      when:
+        - ts_connected
+        - (_prefs.AdvertiseRoutes or []) | sort != (_routes + _exit_routes) | sort
+          or _prefs.RouteAll | bool != tailscale_accept_routes | default(false) | bool
+
+    # ── Redirection de ports vers Hades (iptables) ──────────────────────────
+    # hardening_level 1 obligatoire : sur Debian 12, ufw et iptables-persistent s'excluent
+    - name: Install iptables-persistent
       ansible.builtin.apt:
-        name: socat
+        name: [iptables, iptables-persistent]
         state: present
       when: _fwd | length > 0
 
-    - name: Deploy socat port-forward systemd services
-      ansible.builtin.template:
-        src: templates/tailscale/socat-forward.service.j2
-        dest: "/etc/systemd/system/socat-{{ item.name }}.service"
-        owner: root
-        group: root
-        mode: '0644'
+    - name: DNAT des ports redirigés
+      ansible.builtin.iptables:
+        table: nat
+        chain: PREROUTING
+        in_interface: eth0
+        protocol: tcp
+        match: tcp
+        destination_port: "{{ item.listen_port }}"
+        jump: DNAT
+        to_destination: "{{ item.target_ip }}:{{ item.target_port }}"
       loop: "{{ _fwd }}"
-      when: _fwd | length > 0
-      notify:
-        - Reload systemd
-        - Restart socat services
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Save iptables
 
-    - name: Enable and start socat port-forward services
-      ansible.builtin.systemd:
-        name: "socat-{{ item.name }}.service"
-        enabled: true
-        state: started
-        daemon_reload: true
+    - name: Autoriser le trafic redirigé
+      ansible.builtin.iptables:
+        chain: FORWARD
+        in_interface: eth0
+        out_interface: tailscale0
+        destination: "{{ item.target_ip }}/32"
+        protocol: tcp
+        match: tcp
+        destination_port: "{{ item.target_port }}"
+        jump: ACCEPT
       loop: "{{ _fwd }}"
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Save iptables
+
+    - name: MASQUERADE vers le réseau Tailscale
+      ansible.builtin.iptables:
+        table: nat
+        chain: POSTROUTING
+        out_interface: tailscale0
+        jump: MASQUERADE
       when: _fwd | length > 0
+      notify: Save iptables
 
   handlers:
-    - name: Reload systemd
-      ansible.builtin.systemd:
-        daemon_reload: true
-
-    - name: Restart socat services
-      ansible.builtin.systemd:
-        name: "socat-{{ item.name }}.service"
-        state: restarted
-      loop: "{{ _fwd }}"
-      when: _fwd | length > 0
+    - name: Save iptables
+      ansible.builtin.command:
+        cmd: netfilter-persistent save
