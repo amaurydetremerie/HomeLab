@@ -1,10 +1,12 @@
 ---
 # AdGuard Home — LXC 9191 (10.0.0.191) sur Flash
-# Architecture : AdGuard → Unbound (10.0.0.190) → root hints
+# Architecture : AdGuard → les deux Unbound → root hints ; secours : group_vars/adguard
 
 adguard_version: "0.107.74"
 adguard_port: 80
-adguard_upstream_dns: "10.0.0.190"  # unbound_flash
+adguard_upstream_dns:
+  - "10.0.0.190"  # unbound_flash (le sien)
+  - "10.0.0.180"  # unbound_wasp
 
 adguard_dns_rewrites:
   - domain: "*.wiserisk.home"

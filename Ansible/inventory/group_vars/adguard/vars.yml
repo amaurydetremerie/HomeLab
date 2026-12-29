@@ -1,0 +1,5 @@
+---
+# Google et Quad9 : secours si les deux Unbound sont en panne, et amorçage
+adguard_external_dns:
+  - "8.8.8.8"
+  - "9.9.9.9"

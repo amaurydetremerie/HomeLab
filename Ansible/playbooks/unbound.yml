@@ -26,14 +26,7 @@
         state: stopped
       failed_when: false
 
-    - name: Set static resolv.conf (systemd-resolved désactivé)
-      ansible.builtin.copy:
-        dest: /etc/resolv.conf
-        content: "nameserver 1.1.1.1\nnameserver 8.8.8.8\n"
-        owner: root
-        group: root
-        mode: "0644"
-        follow: false
+    # /etc/resolv.conf n'est pas géré ici : Proxmox le réécrit à chaque démarrage du LXC
 
     - name: Deploy Unbound config
       ansible.builtin.copy:
