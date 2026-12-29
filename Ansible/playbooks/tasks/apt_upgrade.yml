@@ -1,0 +1,36 @@
+---
+# Met à jour les paquets d'un host Debian. Utilisé par update.yml.
+# Redémarre seulement avec -e update_reboot=true, et jamais si update_never_reboot est vrai.
+
+- name: Update apt cache and upgrade packages
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: dist
+    cache_valid_time: 3600
+    lock_timeout: 300          # laisse finir unattended-upgrades
+
+- name: Check if a reboot is needed (flag file or newer installed kernel)
+  ansible.builtin.shell: |
+    newest=$(ls /boot/vmlinuz-* 2>/dev/null | sed 's|.*/vmlinuz-||' | sort -V | tail -n 1)
+    if [ -e /var/run/reboot-required ]; then echo yes
+    elif systemd-detect-virt -cq; then echo no      # LXC : noyau du nœud Proxmox
+    elif [ -n "$newest" ] && [ "$newest" != "$(uname -r)" ]; then echo yes
+    else echo no; fi
+  register: apt_reboot
+  changed_when: false
+  check_mode: false
+
+- name: Reboot if needed and allowed
+  ansible.builtin.reboot:
+    reboot_timeout: 600
+  when:
+    - apt_reboot.stdout == 'yes'
+    - update_reboot | default(false) | bool
+    - not (update_never_reboot | default(false) | bool)
+
+- name: Report pending reboot
+  ansible.builtin.debug:
+    msg: "{{ inventory_hostname }} : redémarrage à faire à la main"
+  when:
+    - apt_reboot.stdout == 'yes'
+    - (not (update_reboot | default(false) | bool)) or (update_never_reboot | default(false) | bool)

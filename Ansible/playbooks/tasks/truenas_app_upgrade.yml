@@ -1,0 +1,45 @@
+---
+# Met à jour une app TrueNAS (variable : truenas_app). Utilisé par update.yml.
+# TrueNAS fait le travail de son côté : si la connexion coupe (app Tailscale),
+# la tâche continue et l'attente reprend dès que l'accès revient.
+
+- name: "Start upgrade of {{ truenas_app }}"
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/app/upgrade"
+    method: POST
+    headers: "{{ truenas_api_headers }}"
+    body_format: json
+    body:
+      app_name: "{{ truenas_app }}"
+    validate_certs: false
+  register: app_job
+  delegate_to: "{{ truenas_api_from }}"
+
+- name: "Wait for {{ truenas_app }} upgrade to finish"
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/core/get_jobs?id={{ app_job.json }}"
+    headers: "{{ truenas_api_headers }}"
+    validate_certs: false
+    timeout: 10
+  register: app_job_status
+  until: app_job_status.json is defined and app_job_status.json[0].state in ['SUCCESS', 'FAILED', 'ABORTED']
+  retries: 60
+  delay: 10
+  delegate_to: "{{ truenas_api_from }}"
+
+- name: "Check that {{ truenas_app }} upgrade succeeded"
+  ansible.builtin.assert:
+    that: app_job_status.json[0].state == 'SUCCESS'
+    fail_msg: "{{ truenas_app }} sur {{ inventory_hostname }} : {{ app_job_status.json[0].error }}"
+
+- name: "Wait for {{ truenas_app }} to be running"
+  ansible.builtin.uri:
+    url: "{{ truenas_api_base }}/app?name={{ truenas_app }}"
+    headers: "{{ truenas_api_headers }}"
+    validate_certs: false
+    timeout: 10
+  register: app_state
+  until: app_state.json is defined and app_state.json[0].state == 'RUNNING'
+  retries: 30
+  delay: 10
+  delegate_to: "{{ truenas_api_from }}"

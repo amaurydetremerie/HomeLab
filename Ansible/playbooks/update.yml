@@ -1,151 +1,255 @@
 ---
-# Mise à jour de tous les hosts gérés
+# Mise à jour de tous les hosts gérés — à lancer à la main, depuis le réseau local
+# (pas depuis Semaphore, que ce playbook met aussi à jour).
 #
-# Exclusions :
-#   - ilo                 : interfaces HP iLO, pas de SSH OS
-#   - network             : router/switch, pas de SSH Linux standard
-#   - home_assistant      : HAOS, mise à jour via son interface propre
-#   - proxmox_hypervisors : play dédié ci-dessous (serial=1)
-#   - k3s_*               : play dédié ci-dessous (serial=1)
-#   - truenas_scale       : play dédié ci-dessous (serial=1)
+# L'ordre compte : ce qui donne accès au reste passe en dernier, une machine à la fois.
+#   1. Services (LXC, PBS)          5. Proxmox
+#   2. K3S                          6. TrueNAS Hermes, puis Hades (app Tailscale en dernier)
+#   3. VPS                          7. LXC Tailscale : seul chemin vers Hades, donc tout à la fin
+#   4. DNS, puis Traefik
+# Le premier échec dans une étape « une à la fois » arrête la suite.
+#
+# Redémarrages : aucun par défaut, le playbook signale ceux à faire.
+#   -e update_reboot=true           redémarre si besoin, sauf Flash, Wasp et le VPS (toujours à la main)
+#   -e update_truenas_system=true   met aussi à jour TrueNAS lui-même, avec redémarrage.
+#                                   Hermes : arrêter K3S et PBS avant (disques et partages).
+#                                   Hades : prévoir un accès sur place.
+#
+# Exclusions : ilo, network, home_assistant (mis à jour par leur propre interface)
 #
 # Utilisation :
-#   Tout mettre à jour :        ansible-playbook playbooks/update.yml
-#   Un groupe seulement :       ansible-playbook playbooks/update.yml --limit lxc
-#   Un host seulement :         ansible-playbook playbooks/update.yml --limit jellyfin
+#   Voir ce qui est disponible :   ansible-playbook playbooks/update.yml --check
+#   Tout mettre à jour :           ansible-playbook playbooks/update.yml
+#   Un groupe ou un host :         ansible-playbook playbooks/update.yml --limit jellyfin
 
-# --- LXC, VPS, PBS (ansible user post-hardening) ---
-- name: Update Linux hosts
-  hosts: "all:!ilo:!network:!truenas:!home_assistant:!proxmox_hypervisors:!k3s_masters:!k3s_workers"
+- name: Update services (LXC, PBS)
+  hosts: lxc:proxmox_pbs:!unbound:!adguard:!traefik:!tailscale
   gather_facts: false
   become: true
+  any_errors_fatal: true
   tasks:
-    - name: Update apt cache and upgrade packages
-      ansible.builtin.apt:
-        update_cache: true
-        upgrade: dist
-        cache_valid_time: 3600
+    - name: Upgrade packages
+      ansible.builtin.include_tasks: tasks/apt_upgrade.yml
 
-    - name: Check if reboot required
-      ansible.builtin.stat:
-        path: /var/run/reboot-required
-      register: reboot_required_stat
-
-    - name: Reboot if required
-      ansible.builtin.reboot:
-        reboot_timeout: 300
-      when: reboot_required_stat.stat.exists
-
-# --- K3S : rolling update un nœud à la fois ---
-- name: Update K3S nodes (rolling)
+- name: Update K3S nodes
   hosts: k3s_masters:k3s_workers
   gather_facts: false
   become: true
   serial: 1
   tasks:
-    - name: Update apt cache and upgrade packages
-      ansible.builtin.apt:
-        update_cache: true
-        upgrade: dist
-        cache_valid_time: 3600
+    - name: Upgrade packages
+      ansible.builtin.include_tasks: tasks/apt_upgrade.yml
 
-    - name: Check if reboot required
-      ansible.builtin.stat:
-        path: /var/run/reboot-required
-      register: reboot_required_stat
+- name: Update VPS
+  hosts: vps
+  gather_facts: false
+  become: true
+  vars:
+    update_never_reboot: true
+  tasks:
+    - name: Upgrade packages
+      ansible.builtin.include_tasks: tasks/apt_upgrade.yml
 
-    - name: Reboot if required
-      ansible.builtin.reboot:
-        reboot_timeout: 300
-      when: reboot_required_stat.stat.exists
+- name: Update DNS
+  hosts: unbound:adguard
+  gather_facts: false
+  become: true
+  serial: 1
+  tasks:
+    - name: Upgrade packages
+      ansible.builtin.include_tasks: tasks/apt_upgrade.yml
 
-# --- Proxmox hypervisors : un à la fois ---
+    - name: Check that DNS answers before the next one
+      ansible.builtin.wait_for:
+        port: 53
+        timeout: 60
+
+- name: Update Traefik (gateway of the LXC network)
+  hosts: traefik
+  gather_facts: false
+  become: true
+  serial: 1
+  tasks:
+    - name: Upgrade packages
+      ansible.builtin.include_tasks: tasks/apt_upgrade.yml
+
+    - name: Check that Traefik answers before the next one
+      ansible.builtin.wait_for:
+        port: 443
+        timeout: 60
+
 - name: Update Proxmox hypervisors
   hosts: proxmox_hypervisors
   gather_facts: false
   become: true
   serial: 1
+  vars:
+    update_never_reboot: true
   tasks:
-    - name: Update apt cache and upgrade packages
-      ansible.builtin.apt:
-        update_cache: true
-        upgrade: dist
-        cache_valid_time: 3600
+    - name: Upgrade packages
+      ansible.builtin.include_tasks: tasks/apt_upgrade.yml
 
-    - name: Check if reboot required
-      ansible.builtin.stat:
-        path: /var/run/reboot-required
-      register: reboot_required_stat
-
-    - name: Reboot if required
-      ansible.builtin.reboot:
-        reboot_timeout: 600
-      when: reboot_required_stat.stat.exists
-
-# --- TrueNAS Scale : via API REST (un à la fois) ---
-- name: Update TrueNAS Scale hosts
-  hosts: truenas
+# Hermes passe avant Hades : une version cassée de Tailscale se verrait d'abord
+# sur Hermes, qui reste joignable par le réseau local.
+- name: Update TrueNAS
+  hosts: truenas_hermes:truenas_hades
   gather_facts: false
   serial: 1
   vars:
-    truenas_api_base: "https://{{ ansible_host }}/api/v2.0"
+    truenas_api_base: "https://{{ truenas_api_host | default(ansible_host) }}/api/v2.0"
+    truenas_api_from: "{{ truenas_api_via | default('localhost') }}"
+    truenas_api_headers:
+      Authorization: "Bearer {{ truenas_api_key }}"
   tasks:
-    - name: Check for available update
+    - name: List apps
+      ansible.builtin.uri:
+        url: "{{ truenas_api_base }}/app"
+        headers: "{{ truenas_api_headers }}"
+        validate_certs: false
+      register: truenas_apps
+      check_mode: false
+      delegate_to: "{{ truenas_api_from }}"
+
+    - name: Check for TrueNAS update
       ansible.builtin.uri:
         url: "{{ truenas_api_base }}/update/check_available"
-        method: GET
-        headers:
-          Authorization: "Bearer {{ truenas_api_key }}"
-        validate_certs: false
-      register: update_check
-
-    - name: Skip if no update available
-      ansible.builtin.meta: end_host
-      when: update_check.json.status == "UNAVAILABLE"
-
-    - name: Download and apply update
-      ansible.builtin.uri:
-        url: "{{ truenas_api_base }}/update/update"
         method: POST
-        headers:
-          Authorization: "Bearer {{ truenas_api_key }}"
-          Content-Type: application/json
+        headers: "{{ truenas_api_headers }}"
         body_format: json
-        body:
-          reboot: false
+        body: {}
         validate_certs: false
-        timeout: 3600
-      register: update_job
+      register: truenas_update
+      check_mode: false            # lecture seule, malgré le POST
+      delegate_to: "{{ truenas_api_from }}"
 
-    - name: Wait for update job to complete
+    - name: Report available updates
+      ansible.builtin.debug:
+        msg:
+          - "TrueNAS : {{ truenas_update.json.version | default('à jour') if truenas_update.json.status == 'AVAILABLE' else truenas_update.json.status }}"
+          - "Apps à mettre à jour : {{ truenas_apps.json | selectattr('upgrade_available') | map(attribute='name') | join(', ') | default('aucune', true) }}"
+
+    - name: Read replications
       ansible.builtin.uri:
-        url: "{{ truenas_api_base }}/core/get_jobs?id={{ update_job.json }}"
-        method: GET
-        headers:
-          Authorization: "Bearer {{ truenas_api_key }}"
+        url: "{{ truenas_api_base }}/replication"
+        headers: "{{ truenas_api_headers }}"
         validate_certs: false
-      register: job_status
-      until: job_status.json[0].state in ['SUCCESS', 'FAILED']
+      register: truenas_running
+      until: truenas_running.json is defined and truenas_running.json | selectattr('state.state', 'equalto', 'RUNNING') | length == 0
       retries: 60
       delay: 30
+      delegate_to: "{{ truenas_api_from }}"
+      when: not ansible_check_mode
 
-    - name: Fail if update job failed
-      ansible.builtin.fail:
-        msg: "Update job failed on {{ inventory_hostname }}"
-      when: job_status.json[0].state == 'FAILED'
+    - name: Upgrade apps, except Tailscale
+      ansible.builtin.include_tasks: tasks/truenas_app_upgrade.yml
+      loop: "{{ truenas_apps.json | selectattr('upgrade_available') | map(attribute='name') | reject('equalto', 'tailscale') | list }}"
+      loop_control:
+        loop_var: truenas_app
+      when: not ansible_check_mode
 
-    - name: Reboot after update
-      ansible.builtin.uri:
-        url: "{{ truenas_api_base }}/system/reboot"
-        method: POST
-        headers:
-          Authorization: "Bearer {{ truenas_api_key }}"
-        validate_certs: false
+    - name: Upgrade TrueNAS itself
+      when:
+        - not ansible_check_mode
+        - update_truenas_system | default(false) | bool
+        - truenas_update.json.status in ['AVAILABLE', 'REBOOT_REQUIRED']
+      block:
+        - name: Read running version
+          ansible.builtin.uri:
+            url: "{{ truenas_api_base }}/system/info"
+            headers: "{{ truenas_api_headers }}"
+            validate_certs: false
+          register: truenas_before
+          delegate_to: "{{ truenas_api_from }}"
 
-    - name: Wait for TrueNAS to come back online
+        - name: Download and install update
+          ansible.builtin.uri:
+            url: "{{ truenas_api_base }}/update/update"
+            method: POST
+            headers: "{{ truenas_api_headers }}"
+            body_format: json
+            body:
+              reboot: false
+            validate_certs: false
+          register: update_job
+          when: truenas_update.json.status == 'AVAILABLE'
+          delegate_to: "{{ truenas_api_from }}"
+
+        - name: Wait for update to finish
+          ansible.builtin.uri:
+            url: "{{ truenas_api_base }}/core/get_jobs?id={{ update_job.json }}"
+            headers: "{{ truenas_api_headers }}"
+            validate_certs: false
+            timeout: 10
+          register: update_status
+          until: update_status.json is defined and update_status.json[0].state in ['SUCCESS', 'FAILED', 'ABORTED']
+          retries: 120
+          delay: 30
+          when: truenas_update.json.status == 'AVAILABLE'
+          delegate_to: "{{ truenas_api_from }}"
+
+        - name: Check that update succeeded
+          ansible.builtin.assert:
+            that: update_status.json[0].state == 'SUCCESS'
+            fail_msg: "TrueNAS sur {{ inventory_hostname }} : {{ update_status.json[0].error | default('') }}"
+          when: truenas_update.json.status == 'AVAILABLE'
+
+        - name: Reboot TrueNAS
+          ansible.builtin.uri:
+            url: "{{ truenas_api_base }}/system/reboot"
+            method: POST
+            headers: "{{ truenas_api_headers }}"
+            body_format: json
+            body:
+              reason: "Mise à jour (Ansible)"
+            validate_certs: false
+          delegate_to: "{{ truenas_api_from }}"
+
+        # La date de démarrage doit changer : sinon on lirait l'ancien système avant sa coupure
+        - name: Wait for TrueNAS to come back
+          ansible.builtin.uri:
+            url: "{{ truenas_api_base }}/system/info"
+            headers: "{{ truenas_api_headers }}"
+            validate_certs: false
+            timeout: 10
+          register: truenas_after
+          until: truenas_after.json is defined and truenas_after.json.uptime_seconds < truenas_before.json.uptime_seconds
+          retries: 60
+          delay: 20
+          delegate_to: "{{ truenas_api_from }}"
+
+        - name: Wait for apps to come back
+          ansible.builtin.uri:
+            url: "{{ truenas_api_base }}/app"
+            headers: "{{ truenas_api_headers }}"
+            validate_certs: false
+            timeout: 10
+          register: truenas_apps_after
+          until: >-
+            truenas_apps_after.json is defined and
+            truenas_apps_after.json | selectattr('state', 'equalto', 'RUNNING') | length
+            >= truenas_apps.json | selectattr('state', 'equalto', 'RUNNING') | length
+          retries: 60
+          delay: 10
+          delegate_to: "{{ truenas_api_from }}"
+
+    - name: Upgrade Tailscale app (access is cut for a moment)
+      ansible.builtin.include_tasks: tasks/truenas_app_upgrade.yml
+      vars:
+        truenas_app: tailscale
+      when:
+        - not ansible_check_mode
+        - truenas_apps.json | selectattr('name', 'equalto', 'tailscale') | selectattr('upgrade_available') | length > 0
+
+- name: Update Tailscale LXC (last, only way to Hades)
+  hosts: tailscale
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Upgrade packages
+      ansible.builtin.include_tasks: tasks/apt_upgrade.yml
+
+    - name: Check that Hades is still reachable
       ansible.builtin.wait_for:
-        host: "{{ ansible_host }}"
+        host: "{{ hostvars['truenas_hades'].truenas_api_host }}"
         port: 443
-        delay: 30
-        timeout: 600
-      delegate_to: localhost
+        timeout: 120
