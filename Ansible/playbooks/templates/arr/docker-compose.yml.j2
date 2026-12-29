@@ -197,6 +197,9 @@ services:
       TZ: "{{ arr_tz }}"
       CONFIG_DIR: /app/config
       BACKUP_DIR: /app/backups
+      # Compte admin : comparé tel quel, ne dépend pas du format d'empreinte en base
+      JS_USER: admin
+      JS_PASSWORD: "{{ arr_jellyglance_admin_password }}"
     volumes:
       - {{ arr_config_base }}/jellyglance:/app/config
       - {{ arr_config_base }}/jellyglance-backups:/app/backups

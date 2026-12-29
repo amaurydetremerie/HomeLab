@@ -72,7 +72,8 @@
       ansible.builtin.file:
         path: "{{ arr_config_base }}/{{ item }}"
         state: directory
-        mode: '0755'
+        # Données PostgreSQL : à ne pas ouvrir aux autres utilisateurs
+        mode: "{{ '0700' if item == 'jellyglance-db' else '0755' }}"
       loop: [sonarr, radarr, prowlarr, bazarr, profilarr, jellyseerr, homer, homer-be, calibre-web-automated, calibre-library, shelfmark, ebooks-ingest, ebooks-staging, kcc-in, arr-scripts, jellyglance, jellyglance-backups, jellyglance-db]
 
     # ── Deploy ─────────────────────────────────────────────────────────────────
@@ -192,15 +193,6 @@
       when: jellyglance_state.json.state == 0
       tags: configure
 
-    - name: Hash Jellyglance admin password (Keccak-512 via crypto-js)
-      ansible.builtin.shell:
-        cmd: >
-          docker exec jellyglance node -e
-          "const c=require('/app/node_modules/crypto-js');process.stdout.write(c.SHA3('{{ arr_jellyglance_admin_password }}').toString())"
-      register: jellyglance_pwd_hash
-      changed_when: false
-      tags: configure
-
     - name: Setup Jellyglance auth (local) and create admin
       ansible.builtin.uri:
         url: "http://localhost:3000/auth/setup-auth"
@@ -209,9 +201,10 @@
         body:
           mode: "local"
           username: "admin"
-          password: "{{ jellyglance_pwd_hash.stdout }}"
+          password: "{{ arr_jellyglance_admin_password }}"
         status_code: [200]
       when: jellyglance_state.json.state < 2
+      no_log: true
       tags: configure
 
     - name: Wait for kcc-worker (inotifywait ready)
@@ -292,8 +285,10 @@
         existing_radarr_app: "{{ prowlarr_apps.json | selectattr('implementation', 'equalto', 'Radarr') | list | first | default({}) }}"
       tags: configure
 
+    # Le PUT remplace tout : repartir de l'existant garde les réglages non gérés ici
     - name: Add or update Sonarr in Prowlarr
       vars:
+        _kept: "{{ existing_sonarr_app.fields | default([]) | rejectattr('name', 'in', _body.fields | map(attribute='name')) | list }}"
         _body:
           name: "Sonarr"
           syncLevel: "fullSync"
@@ -315,12 +310,13 @@
           X-Api-Key: "{{ prowlarr_api_key.stdout }}"
         method: "{{ 'PUT' if 'id' in existing_sonarr_app else 'POST' }}"
         body_format: json
-        body: "{{ _body | combine({'id': existing_sonarr_app.id} if 'id' in existing_sonarr_app else {}) }}"
+        body: "{{ existing_sonarr_app | combine(_body, {'fields': _kept + _body.fields}) }}"
         status_code: [200, 201, 202]
       tags: configure
 
     - name: Add or update Radarr in Prowlarr
       vars:
+        _kept: "{{ existing_radarr_app.fields | default([]) | rejectattr('name', 'in', _body.fields | map(attribute='name')) | list }}"
         _body:
           name: "Radarr"
           syncLevel: "fullSync"
@@ -342,7 +338,7 @@
           X-Api-Key: "{{ prowlarr_api_key.stdout }}"
         method: "{{ 'PUT' if 'id' in existing_radarr_app else 'POST' }}"
         body_format: json
-        body: "{{ _body | combine({'id': existing_radarr_app.id} if 'id' in existing_radarr_app else {}) }}"
+        body: "{{ existing_radarr_app | combine(_body, {'fields': _kept + _body.fields}) }}"
         status_code: [200, 201, 202]
       tags: configure
 
@@ -355,8 +351,9 @@
         body_format: json
         body:
           username: "admin"
-          password: "{{ jellyglance_pwd_hash.stdout }}"
+          password: "{{ arr_jellyglance_admin_password }}"
       register: jellyglance_login
+      no_log: true
       tags: configure
 
     - name: Get existing Jellyglance integrations
