@@ -3,3 +3,6 @@
 adguard_external_dns:
   - "8.8.8.8"
   - "9.9.9.9"
+
+# Journal des requêtes : AdGuard garde le fichier courant et le précédent, donc 7 à 14 jours
+adguard_querylog_days: 7

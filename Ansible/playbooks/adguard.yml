@@ -168,3 +168,28 @@
       when:
         - adguard_blocking_lists is defined
         - item.url not in (adguard_filter_status.json.filters | map(attribute='url') | list)
+
+    - name: Lire la configuration du journal des requêtes
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ adguard_port }}/control/querylog/config"
+        user: "{{ vault_adguard_user }}"
+        password: "{{ vault_adguard_password }}"
+        force_basic_auth: true
+      register: adguard_querylog
+      check_mode: false
+      tags: querylog
+
+    - name: Limiter la durée du journal des requêtes
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ adguard_port }}/control/querylog/config/update"
+        method: PUT
+        user: "{{ vault_adguard_user }}"
+        password: "{{ vault_adguard_password }}"
+        force_basic_auth: true
+        body_format: json
+        body: "{{ adguard_querylog.json | combine({'interval': adguard_querylog_ms | int}) }}"
+      vars:
+        adguard_querylog_ms: "{{ adguard_querylog_days | default(7) * 86400000 }}"
+      when: adguard_querylog.json.interval | int != adguard_querylog_ms | int
+      changed_when: true
+      tags: querylog

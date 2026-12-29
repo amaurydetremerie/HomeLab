@@ -1,0 +1,18 @@
+# {{ ansible_managed }}
+{{ item.path }} {
+    daily
+    maxsize {{ item.maxsize }}
+    rotate {{ item.rotate }}
+    compress
+    missingok
+    notifempty
+{% if item.postrotate is defined %}
+    create {{ item.create }}
+    sharedscripts
+    postrotate
+        {{ item.postrotate }}
+    endscript
+{% else %}
+    copytruncate
+{% endif %}
+}

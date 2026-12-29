@@ -105,3 +105,16 @@ hardening_ufw_rules:
 
   - from_ip: "10.8.0.0/24"
     rule: allow
+
+# ── Journaux (log_limits.yml) ──────────────────────────────────────────────
+log_rotate_files:
+  - name: traefik
+    path: /var/log/traefik/*.log
+    maxsize: 200M
+    rotate: 14
+    create: 0640 traefik traefik
+    postrotate: systemctl kill --signal=USR1 --kill-whom=main traefik.service
+  - name: authelia
+    path: /var/log/authelia/*.log
+    maxsize: 50M
+    rotate: 14

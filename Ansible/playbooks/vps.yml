@@ -54,3 +54,9 @@
   vars:
     target: vps
   tags: authelia
+
+- name: VPS — Limites des journaux
+  ansible.builtin.import_playbook: log_limits.yml
+  vars:
+    target: vps
+  tags: logs

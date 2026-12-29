@@ -32,3 +32,12 @@ hardening_ufw_rules:
 gateway_vip_enabled: true
 gateway_vip_lan: 10.0.0.200          # Passerelle de la route 10.100.0.0/24 sur la FRITZ!Box
 gateway_vip_services: 10.100.0.1     # Passerelle des LXC/VM
+
+# ── Journaux (log_limits.yml) ──────────────────────────────────────────────
+log_rotate_files:
+  - name: traefik
+    path: /var/log/traefik/*.log
+    maxsize: 200M
+    rotate: 14
+    create: 0640 traefik traefik
+    postrotate: systemctl kill --signal=USR1 --kill-whom=main traefik.service

@@ -1,0 +1,65 @@
+---
+# Limites de taille des journaux : journald partout, logrotate selon log_rotate_files
+#
+# Config : log_rotate_files dans group_vars/host_vars
+#   - { name, path, maxsize, rotate }                      # copytruncate (le service garde le fichier ouvert)
+#   - { name, path, maxsize, rotate, create, postrotate }  # le service rouvre son fichier
+#
+# Utilisation :
+#   ansible-playbook playbooks/log_limits.yml                    # LXC + VPS
+#   ansible-playbook playbooks/log_limits.yml -e target=arr
+
+- name: Limit log size
+  hosts: "{{ target | default('lxc:vps') }}"
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Install logrotate
+      ansible.builtin.apt:
+        name: logrotate
+        state: present
+
+    - name: Deploy logrotate configs
+      ansible.builtin.template:
+        src: templates/logrotate/service.j2
+        dest: "/etc/logrotate.d/{{ item.name }}"
+        owner: root
+        group: root
+        mode: '0644'
+        validate: logrotate --debug %s
+      loop: "{{ log_rotate_files | default([]) }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Create journald drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/journald.conf.d
+        state: directory
+        mode: '0755'
+
+    - name: Limit journald size
+      ansible.builtin.copy:
+        dest: /etc/systemd/journald.conf.d/size.conf
+        content: |
+          [Journal]
+          SystemMaxUse={{ log_journal_max | default('500M') }}
+        mode: '0644'
+      notify: Restart journald
+
+    # Après un disque plein, journald écrit en mémoire (/run) et n'en revient pas seul, même redémarré
+    - name: Write journal to disk
+      ansible.builtin.command:
+        cmd: journalctl --flush
+        creates: /run/systemd/journal/flushed
+
+    - name: Enable logrotate timer
+      ansible.builtin.systemd:
+        name: logrotate.timer
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart journald
+      ansible.builtin.systemd:
+        name: systemd-journald
+        state: restarted

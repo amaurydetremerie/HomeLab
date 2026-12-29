@@ -14,3 +14,6 @@ pbs_iscsi:
 pbs_datastore:
   name: pve
   path: /mnt/iscsi-backup
+
+# Journaux (log_limits.yml -e target=pbs) — disque système de 16 Go
+log_journal_max: 200M
