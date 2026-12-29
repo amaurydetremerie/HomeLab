@@ -16,6 +16,9 @@
 #   ansible-playbook playbooks/hardening.yml -e target=lxc            # tous les LXC
 #   ansible-playbook playbooks/hardening.yml -e target=traefik        # un seul host
 #   ansible-playbook playbooks/hardening.yml -e target=debian_vps     # VPS
+#
+# Mises à jour automatiques uniquement (ne touche ni à SSH, ni à UFW) :
+#   ansible-playbook playbooks/hardening.yml -e target=<host> -e hardening_connect_as=ansible --tags auto_updates
 
 - name: Apply security hardening
   hosts: "{{ target | default('linux_managed') }}"

@@ -29,8 +29,26 @@
     enabled: true
     state: started
 
-- name: Activer unattended-upgrades
+# Sans ce fichier, les minuteries se lancent mais ne font rien (cas des deux K3S)
+- name: Configurer la fréquence des mises à jour automatiques
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    owner: root
+    group: root
+    mode: "0644"
+  tags: auto_updates
+
+# Le service seul n'installe rien : ce sont les deux minuteries apt qui lancent les mises à jour
+- name: Activer les mises à jour automatiques
   ansible.builtin.systemd:
-    name: unattended-upgrades
+    name: "{{ item }}"
     enabled: true
     state: started
+  loop:
+    - unattended-upgrades.service
+    - apt-daily.timer
+    - apt-daily-upgrade.timer
+  tags: auto_updates

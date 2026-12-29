@@ -48,7 +48,7 @@
   ansible.builtin.apt:
     name: sudo
     state: present
-    update_cache: false
+    update_cache: true
 
 - name: "Configurer sudo NOPASSWD pour {{ hardening_ansible_user }}"
   ansible.builtin.copy:
