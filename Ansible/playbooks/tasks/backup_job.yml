@@ -1,7 +1,7 @@
 ---
 # Gère un job de backup Proxmox (create/update/delete) pour _backup_type
 # Requis : _backup_type, _vmids_by_type, _existing_jobs, _pve_api_url, _pve_auth_header
-#          proxmox_backup_types, proxmox_backup_mailto
+#          proxmox_backup_types
 
 - name: "Initialiser les facts pour ansible-{{ _backup_type }}"
   ansible.builtin.set_fact:
@@ -20,6 +20,7 @@
          | split(',') | reject('equalto', '')
          | map('int') | sort | list }}
     _job_desired_vmids: "{{ _job_vmids | map('int') | sort | list }}"
+    _job_old_mail: "{{ ['mailto', 'mailnotification'] | select('in', _job_existing) | list }}"   # ancien envoi, remplacé par les notifications
 
 - name: "Construire le body de la requête pour ansible-{{ _backup_type }}"
   ansible.builtin.set_fact:
@@ -30,8 +31,7 @@
         'vmid': _job_vmids | join(','),
         'mode': _job_cfg.mode,
         'compress': _job_cfg.compress,
-        'mailnotification': _job_cfg.mailnotification,
-        'mailto': proxmox_backup_mailto
+        'notification-mode': 'notification-system'
       } | combine(
         {'prune-backups': _job_cfg.prune_backups}
         if _job_cfg.prune_backups is defined else {}
@@ -66,7 +66,7 @@
     headers:
       Authorization: "{{ _pve_auth_header }}"
     body_format: form-urlencoded
-    body: "{{ _job_body }}"
+    body: "{{ _job_body | combine({'delete': _job_old_mail | join(',')} if _job_old_mail else {}) }}"
     validate_certs: false
     status_code: 200
   when: >
@@ -74,4 +74,6 @@
       _job_current_vmids != _job_desired_vmids
       or (_job_existing.schedule | default('')) != _job_cfg.schedule
       or (_job_existing.storage | default('')) != _job_cfg.storage
+      or (_job_existing['notification-mode'] | default('')) != 'notification-system'
+      or _job_old_mail | length > 0
     )

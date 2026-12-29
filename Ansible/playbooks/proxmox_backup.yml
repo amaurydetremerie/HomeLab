@@ -46,6 +46,7 @@
           Authorization: "PVEAPIToken=ansible@pam!ansible={{ proxmox_api_token_secret }}"
         validate_certs: false
         status_code: 200
+      check_mode: false
       register: _existing_jobs
 
   tasks:

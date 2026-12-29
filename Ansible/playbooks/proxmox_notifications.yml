@@ -1,0 +1,100 @@
+---
+# Alertes par e-mail de Proxmox et PBS, envoyées par Gmail (compte et mot de passe du vault).
+# Seuls les échecs et avertissements partent, ainsi que les messages du système (« unknown »).
+# À lancer avant proxmox_backup.yml, qui branche les jobs de backup sur ces notifications.
+#
+# Configurer :                  ansible-playbook playbooks/proxmox_notifications.yml
+# Envoyer un e-mail de test :   ansible-playbook playbooks/proxmox_notifications.yml --tags test
+
+- name: Configure Proxmox notifications
+  hosts: proxmox
+  gather_facts: false
+  become: true
+  vars:
+    _pbs: "{{ 'proxmox_pbs' in group_names }}"
+    _priv_file: "{{ '/etc/proxmox-backup/notifications-priv.cfg' if _pbs else '/etc/pve/priv/notifications.cfg' }}"
+    # Mêmes options des deux côtés, seul le début de la commande change
+    _smtp_list: "{{ 'proxmox-backup-manager notification endpoint smtp list' if _pbs else 'pvesh get /cluster/notifications/endpoints/smtp' }}"
+    _smtp_create: "{{ 'proxmox-backup-manager notification endpoint smtp create ' ~ smtp_target if _pbs else 'pvesh create /cluster/notifications/endpoints/smtp --name ' ~ smtp_target }}"
+    _smtp_update: "{{ 'proxmox-backup-manager notification endpoint smtp update ' if _pbs else 'pvesh set /cluster/notifications/endpoints/smtp/' }}{{ smtp_target }}"
+    _matcher_list: "{{ 'proxmox-backup-manager notification matcher list' if _pbs else 'pvesh get /cluster/notifications/matchers' }}"
+    _matcher_update: "{{ 'proxmox-backup-manager notification matcher update ' if _pbs else 'pvesh set /cluster/notifications/matchers/' }}default-matcher"
+    _smtp_test: "{{ 'proxmox-backup-manager notification target test ' ~ smtp_target if _pbs else 'pvesh create /cluster/notifications/targets/' ~ smtp_target ~ '/test' }}"
+    _smtp:
+      server: "{{ smtp_host }}"
+      mode: tls          # port 465 par défaut ; pvesh refuse --port (bug : reçu comme texte)
+      username: "{{ smtp_user }}"
+      from-address: "{{ smtp_user }}"
+      mailto: "{{ proxmox_mailto }}"
+      author: "Proxmox {{ inventory_hostname }}"
+
+  tasks:
+    - name: Read mail target
+      ansible.builtin.command: "{{ _smtp_list }} --output-format json"
+      register: _smtp_out
+      changed_when: false
+      check_mode: false
+
+    - name: Read stored password
+      ansible.builtin.slurp:
+        src: "{{ _priv_file }}"
+      register: _priv
+      failed_when: false
+      check_mode: false
+      no_log: true
+
+    - name: Read matcher
+      ansible.builtin.command: "{{ _matcher_list }} --output-format json"
+      register: _matcher_out
+      changed_when: false
+      check_mode: false
+
+    - name: Compare with the wanted state
+      ansible.builtin.set_fact:
+        _smtp_exists: "{{ _smtp_now | length > 0 }}"
+        _smtp_diff: >-
+          {{ _smtp | dict2items
+             | rejectattr('key', 'in', _same)
+             | map(attribute='key') | list
+             + ([] if ('password ' ~ smtp_password) in (_priv.content | default('') | b64decode) else ['password']) }}
+        _matcher_stale: "{{ ['invert-match', 'match-field', 'match-calendar'] | select('in', _matcher_now) | list }}"
+        _matcher_ok: >-
+          {{ _matcher_now.target | default([]) == [smtp_target]
+             and _matcher_now['match-severity'] | default([]) | join(',') | split(',') | sort == ['error', 'unknown', 'warning'] }}
+      vars:
+        _smtp_now: "{{ _smtp_out.stdout | from_json | selectattr('name', 'equalto', smtp_target) | first | default({}) }}"
+        _matcher_now: "{{ _matcher_out.stdout | from_json | selectattr('name', 'equalto', 'default-matcher') | first | default({}) }}"
+        _same: >-
+          {% set r = [] %}{% for k, v in _smtp.items() %}{% set n = _smtp_now[k] | default('') %}{%
+          if (n | join(',') if n is sequence and n is not string else n | string) == v | string %}{{ r.append(k) }}{%
+          endif %}{% endfor %}{{ r }}
+      no_log: true
+
+    - name: Report what differs
+      ansible.builtin.debug:
+        msg: "Compte d'envoi : {{ ('à modifier (' ~ _smtp_diff | join(', ') ~ ')' if _smtp_diff else 'conforme') if _smtp_exists else 'à créer' }} ; règle d'envoi : {{ 'conforme' if _matcher_ok and not _matcher_stale else 'à modifier' }}"
+
+    - name: Create or update mail target
+      ansible.builtin.command:
+        argv: >-
+          {{ (_smtp_update if _smtp_exists else _smtp_create).split()
+             + _smtp | dict2items | map(attribute='key') | map('regex_replace', '^', '--')
+               | zip(_smtp.values() | map('string')) | flatten
+             + ['--password', smtp_password] }}
+      when: not _smtp_exists or _smtp_diff | length > 0
+      changed_when: true
+      no_log: true
+
+    - name: Send only failures and warnings to the mail target
+      ansible.builtin.command:
+        argv: >-
+          {{ _matcher_update.split()
+             + ['--target', smtp_target, '--match-severity', 'warning,error,unknown']
+             + _matcher_stale | map('regex_replace', '^', '--delete=') | list }}
+      when: not _matcher_ok or _matcher_stale | length > 0
+      changed_when: true
+
+    - name: Send a test mail
+      ansible.builtin.command: "{{ _smtp_test }}"
+      changed_when: false
+      tags: [never, test]

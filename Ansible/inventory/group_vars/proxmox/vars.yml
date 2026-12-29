@@ -7,3 +7,6 @@ ansible_python_interpreter: /usr/bin/python3
 # Level 1 : users + SSH key-only + fail2ban
 # Pas de ufw — Proxmox a son propre firewall (Datacenter → Firewall)
 hardening_level: 1
+
+# Les appels API contiennent un token : ne pas les écrire dans les journaux
+ansible_no_target_syslog: true
