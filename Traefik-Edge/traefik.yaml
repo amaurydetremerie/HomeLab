@@ -27,7 +27,7 @@ entryPoints:
   # LDAP : LLDAP écoute sur 127.0.0.1:3890, exposé sur :389 pour Gitea/Semaphore
   ldap:
     address: ":389"
-  # Gitea SSH : forwarded vers Traefik interne Wasp (10.8.0.2:2222) via WireGuard
+  # Gitea SSH : forwarded vers les Traefik internes (:2222) via WireGuard
   giteassh:
     address: ":2222"
 

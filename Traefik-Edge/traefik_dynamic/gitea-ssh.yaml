@@ -1,9 +1,17 @@
+# Traefik ne propose que le tour de rôle en TCP
 tcp:
   services:
     gitea-ssh:
       loadBalancer:
         servers:
-          - address: "10.8.0.2:2222"
+          - address: "10.8.0.2:2222"   # traefik_wasp
+          - address: "10.8.0.3:2222"   # traefik_flash
+        healthCheck:
+          port: 8082                   # Entrypoint ping, pour ne pas ouvrir de connexions SSH vers Gitea
+          interval: 5s
+          unhealthyInterval: 5s
+          timeout: 3s
+
   routers:
     gitea-ssh:
       rule: "HostSNI(`*`)"

@@ -40,6 +40,8 @@
         name: net.ipv4.ip_forward
         value: "1"
         sysctl_set: true
+        # Debian 13 ne lit plus /etc/sysctl.conf au démarrage
+        sysctl_file: /etc/sysctl.d/99-wireguard.conf
         state: present
         reload: true
       when: wireguard_role | default('client') == 'server'

@@ -59,6 +59,9 @@ gatus_endpoints:
   - name: WireGuard → Traefik Wasp
     url: "tcp://10.8.0.2:80"
     interval: 1m
+  - name: WireGuard → Traefik Flash
+    url: "tcp://10.8.0.3:80"
+    interval: 1m
   # Vérification chaîne complète : VPS Traefik → WG → interne → service
   - name: Gitea (public)
     url: "https://git.wiserisk.be"

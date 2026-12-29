@@ -1,5 +1,5 @@
 ---
-# Déploiement Traefik Edge (VPS) — terminaison TLS OVH wildcard, routage vers traefik_wasp via WireGuard
+# Déploiement Traefik Edge (VPS) — terminaison TLS OVH wildcard, routage vers traefik_wasp et traefik_flash via WireGuard
 #
 # Prérequis vault :
 #   vault_admin_email
@@ -8,8 +8,7 @@
 #
 # Prérequis infrastructure :
 #   - WireGuard VPS en écoute sur 127.0.0.1:51821 (wireguard_port: 51821 dans debian_vps.yml)
-#   - AdGuard DNS en écoute sur 127.0.0.1:5353 (adguard_dns_port: 5353 dans debian_vps.yml)
-#   - traefik_wasp configuré pour servir en HTTP uniquement (sans TLS ni redirect-to-https)
+#   - traefik_wasp et traefik_flash servent en HTTP et répondent sur :8082/ping (traefik.yml)
 #
 # Config : host_vars/debian_vps.yml
 # Templates : playbooks/templates/traefik_edge/

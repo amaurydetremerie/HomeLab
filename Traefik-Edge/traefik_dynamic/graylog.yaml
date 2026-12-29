@@ -3,7 +3,8 @@ udp:
     graylog:
       loadbalancer:
         servers:
-          - address: "10.8.0.2:12201"
+          - address: "10.8.0.2:12201"   # traefik_wasp
+          - address: "10.8.0.3:12201"   # traefik_flash
 
   routers:
     graylog:
