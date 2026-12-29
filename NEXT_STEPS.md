@@ -194,8 +194,8 @@ créer un groupe `hardening_bootstrap` (hosts à hardeniser pour la première fo
   LXC 1101 (10.100.0.101). Connexion à l'inventaire Git et templates de playbooks à configurer dans l'UI après démarrage.
 
 - [x] **Tailscale** *(accès distant + subnet router)*
-  `playbooks/tailscale.yml` — exit node + subnet router (`10.0.0.0/24`, `10.100.0.0/24`) + port forwarding socat vers Hades.
-  Config dans `host_vars/tailscale.yml`. Routes 192.168.1.x exposées via `tailscale_hades` (app TrueNAS, non géré).
+  `playbooks/tailscale.yml` — exit node + subnet router (`10.0.0.0/24`, `10.100.0.0/24`) + redirection de ports iptables vers Hades.
+  Config dans `host_vars/tailscale.yml`. Routes 192.168.188.x exposées via `tailscale_hades` (app TrueNAS, non géré).
   Secrets : `vault_tailscale_auth_key` ❌ (à remplir — validité 90j).
   LXC 1220 (10.100.0.220). Après déploiement : approuver subnet routes + exit node dans l'admin Tailscale.
 
@@ -474,10 +474,10 @@ créer un groupe `hardening_bootstrap` (hosts à hardeniser pour la première fo
 - NAT local au nœud : pas de trafic inter-nœud inutile pour la sortie internet
 - VPS load-balance entre 10.8.0.2 et 10.8.0.3 (les deux sont peers WireGuard)
 
-**Static route routeur (Asus) pour 10.100.0.0/24 :**
+**Static route routeur (FRITZ!Box) pour 10.100.0.0/24 :**
 Pointer vers `traefik_wasp` (10.0.0.182). Si Wasp est down, ses LXCs sont aussi down → la route morte est cohérente.
 Flash 10.100.0.x reste accessible via Tailscale (subnet router 10.100.0.220) même sans route routeur.
-Si le routeur Asus supporte ECMP : ajouter une seconde route via 10.0.0.192 (traefik_flash) pour redondance totale.
+Si le routeur supporte ECMP : ajouter une seconde route via 10.0.0.192 (traefik_flash) pour redondance totale.
 
 ---
 

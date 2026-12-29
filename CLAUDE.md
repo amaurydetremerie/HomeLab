@@ -22,7 +22,8 @@ IPs et détails de connexion → `Ansible/inventory/hosts.yml` et `Ansible/host_
 - WireGuard : tunnel VPS ↔ nœuds Proxmox
 - DNS wildcard : `*.wiserisk.be` (public) et `*.wiserisk.home` (interne)
 - **Traefik LXC = gateway pour les LXC de son nœud** — `traefik_wasp` (10.100.0.1) pour les LXC Wasp, `traefik_flash` (10.100.0.2) pour les LXC Flash — ip_forward + MASQUERADE vers `10.0.0.x` (activé via `gateway: true` dans host_vars)
-- **DNS `.wiserisk.home` depuis K3S** : CoreDNS forward la zone `home` → AdGuard Wasp (10.0.0.181). Ne pas utiliser le routeur (10.0.0.1) comme resolver pour `.home` — il a AdGuard VPS en DNS secondaire qui ne connaît pas les entrées `.home`, donc résolution aléatoire — config : `K3S/infrastructure/kube-system/coredns.yaml`
+- **Routeur** : FRITZ!Box 4690 (10.0.0.1)
+- **DNS `.wiserisk.home` depuis K3S** : CoreDNS forward la zone `home` → FRITZ!Box (10.0.0.1), qui gère le secours entre les deux AdGuard internes. Ses deux serveurs DNS doivent être 10.0.0.181 (Wasp) et 10.0.0.191 (Flash) — ne pas y mettre AdGuard VPS, qui ne connaît pas les entrées `.home` — config : `K3S/infrastructure/kube-system/coredns.yaml`
 
 ## VMID scheme
 
