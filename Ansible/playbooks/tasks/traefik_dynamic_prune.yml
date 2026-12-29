@@ -1,0 +1,17 @@
+---
+# Le dossier du dépôt fait foi : toute config dynamique qui n'y est pas est supprimée
+- name: List deployed dynamic configs
+  ansible.builtin.find:
+    paths: "{{ traefik_config_dir }}/traefik_dynamic"
+    hidden: true
+  register: traefik_deployed
+
+- name: Remove dynamic configs missing from the repository
+  ansible.builtin.file:
+    path: "{{ traefik_config_dir }}/traefik_dynamic/{{ item }}"
+    state: absent
+  loop: "{{ traefik_deployed.files | map(attribute='path') | map('basename') | difference(traefik_wanted) }}"
+  vars:
+    traefik_wanted: "{{ query('ansible.builtin.fileglob', traefik_src ~ '/traefik_dynamic/*') | map('basename') | list }}"
+  when: traefik_wanted | length > 0     # Dossier introuvable : ne rien supprimer
+  notify: Restart traefik

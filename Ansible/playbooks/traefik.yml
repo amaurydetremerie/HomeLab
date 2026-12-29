@@ -229,6 +229,10 @@
       tags: config
       notify: Restart traefik
 
+    - name: Prune dynamic configs
+      ansible.builtin.import_tasks: tasks/traefik_dynamic_prune.yml
+      tags: config
+
     # ── Systemd units ────────────────────────────────────────────────────────
     - name: Deploy traefik.service
       ansible.builtin.copy:
