@@ -127,30 +127,36 @@
 
     - name: Attribuer le rôle Admin à ansible@pbs sur /
       ansible.builtin.command: >
-        proxmox-backup-manager acl update --auth-id ansible@pbs --role Admin /
+        proxmox-backup-manager acl update / Admin --auth-id ansible@pbs
       changed_when: true
 
     - name: Vérifier si le token API ansible@pbs existe déjà
       ansible.builtin.command: >
-        proxmox-backup-manager user token list ansible@pbs --output-format json
+        proxmox-backup-manager user list-tokens ansible@pbs --output-format json
       register: pbs_tokens
       changed_when: false
       failed_when: false
 
     - name: Créer le token API "ansible" pour ansible@pbs
       ansible.builtin.command: >
-        proxmox-backup-manager user token create ansible@pbs ansible --comment "Ansible automation"
+        proxmox-backup-manager user generate-token ansible@pbs ansible --comment "Ansible automation"
       register: pbs_token_create
       when: >
         pbs_tokens.rc != 0 or
         (pbs_tokens.stdout | from_json)
-        | selectattr('tokenid', 'equalto', 'ansible') | list | length == 0
+        | selectattr('tokenid', 'equalto', 'ansible@pbs!ansible') | list | length == 0
       changed_when: true
 
     - name: Afficher le token PBS (valeur unique — ne sera plus visible après)
       ansible.builtin.debug:
         msg: "{{ pbs_token_create.stdout_lines }}"
       when: pbs_token_create is changed
+
+    # Un token n'hérite pas des droits de son utilisateur : il lui faut les siens
+    - name: Attribuer le rôle DatastoreAdmin au token sur /
+      ansible.builtin.command: >
+        proxmox-backup-manager acl update / DatastoreAdmin --auth-id ansible@pbs!ansible
+      changed_when: true
 
     # --- Fingerprint ---
     - name: Extraire le fingerprint TLS PBS
