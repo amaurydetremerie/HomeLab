@@ -95,4 +95,48 @@
           ╚══════════════════════════════════════════════════════════════════════╝
       when: exporter_token_output.rc == 0
 
+    - name: Créer l'utilisateur ai-assistant@pam
+      ansible.builtin.command: pveum user add ai-assistant@pam --comment "Assistant IA (lecture seule)"
+      register: ai_user_add
+      changed_when: ai_user_add.rc == 0
+      failed_when: ai_user_add.rc != 0 and 'already exists' not in ai_user_add.stderr
+      tags: [ai-access]
+
+    - name: Attribuer le rôle PVEAuditor à ai-assistant@pam
+      ansible.builtin.command: pveum acl modify / --user ai-assistant@pam --role PVEAuditor
+      changed_when: true
+      tags: [ai-access]
+
+    - name: Créer le token API audit
+      ansible.builtin.command: pveum user token add ai-assistant@pam audit --privsep=0 --output-format json
+      register: ai_token_output
+      changed_when: ai_token_output.rc == 0
+      failed_when: ai_token_output.rc != 0 and 'already exists' not in ai_token_output.stderr
+      tags: [ai-access]
+
+    - name: Afficher le token assistant IA (valeur unique — ne sera plus visible après)
+      ansible.builtin.debug:
+        msg: "Token assistant IA {{ inventory_hostname }} : {{ ai_token_output.stdout | from_json }}"
+      when: ai_token_output.rc == 0
+      tags: [ai-access]
+
+    - name: Pause — stocker le token assistant IA avant de continuer
+      ansible.builtin.pause:
+        prompt: |
+
+          ╔══════════════════════════════════════════════════════════════════════╗
+          ║  Tokens assistant IA créés (affichés ci-dessus, un par hyperviseur)  ║
+          ║  Ces valeurs ne seront plus accessibles après — les stocker.         ║
+          ║                                                                      ║
+          ║  Dans ~/.secrets/homelab.env (poste de travail, hors dépôt) :        ║
+          ║    PROXMOX_FLASH_TOKEN_ID=ai-assistant@pam!audit                     ║
+          ║    PROXMOX_FLASH_TOKEN_SECRET=<value>  (flash)                       ║
+          ║    PROXMOX_WASP_TOKEN_ID=ai-assistant@pam!audit                      ║
+          ║    PROXMOX_WASP_TOKEN_SECRET=<value>   (wasp)                        ║
+          ║                                                                      ║
+          ║  → Appuyer sur Entrée une fois le fichier mis à jour                 ║
+          ╚══════════════════════════════════════════════════════════════════════╝
+      when: ai_token_output.rc == 0
+      tags: [ai-access]
+
 - ansible.builtin.import_playbook: proxmox_gpu.yml
