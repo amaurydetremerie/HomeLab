@@ -10,6 +10,7 @@
 # Utilisation :
 #   ansible-playbook playbooks/authelia.yml
 #   ansible-playbook playbooks/vps.yml --tags authelia
+#   ansible-playbook playbooks/authelia.yml --tags retention   # durée de l'historique uniquement
 
 - name: VPS — Authelia
   hosts: "{{ target | default('debian_vps') }}"
@@ -97,6 +98,47 @@
         enabled: true
         state: started
         daemon_reload: true
+
+    # ── Historique des connexions ────────────────────────────────────────────
+    # Authelia n'efface jamais authentication_logs : chaque contrôle de la supervision y ajoute une ligne
+    - name: Deploy authentication logs retention
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item.name }}"
+        content: "{{ item.content }}"
+        owner: root
+        group: root
+        mode: '0644'
+      loop:
+        - name: authelia-retention.service
+          content: |
+            [Unit]
+            Description=Efface les connexions Authelia de plus de {{ authelia_log_days | default(30) }} jours
+
+            [Service]
+            Type=oneshot
+            ExecStart=/usr/bin/python3 -c "import sqlite3; c = sqlite3.connect('{{ authelia_data_dir }}/db.sqlite3', timeout=30); print(c.execute(\"delete from authentication_logs where time < datetime('now', '-{{ authelia_log_days | default(30) }} days')\").rowcount, 'connexions effacées'); c.commit()"
+        - name: authelia-retention.timer
+          content: |
+            [Unit]
+            Description=Rétention quotidienne des connexions Authelia
+
+            [Timer]
+            OnCalendar=daily
+            Persistent=true
+
+            [Install]
+            WantedBy=timers.target
+      loop_control:
+        label: "{{ item.name }}"
+      tags: retention
+
+    - name: Enable retention timer
+      ansible.builtin.systemd:
+        name: authelia-retention.timer
+        enabled: true
+        state: started
+        daemon_reload: true
+      tags: retention
 
   handlers:
     - name: Reload systemd

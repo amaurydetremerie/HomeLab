@@ -1,6 +1,18 @@
 ---
 server:
   address: 'tcp://127.0.0.1:9092'
+  endpoints:
+    authz:
+      # Stratégies par défaut, avec un cache pour la supervision : sans lui, chaque sonde
+      # refait 3 connexions à lldap. Un ancien mot de passe reste accepté pendant cette durée.
+      forward-auth:
+        implementation: 'ForwardAuth'
+        authn_strategies:
+          - name: 'HeaderAuthorization'
+            schemes:
+              - 'Basic'
+            scheme_basic_cache_lifespan: '5 minutes'
+          - name: 'CookieSession'
 
 log:
   level: 'warn'
