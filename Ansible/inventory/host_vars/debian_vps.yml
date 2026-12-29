@@ -1,5 +1,5 @@
 ---
-# VPS Debian — stack DNS + VPN + monitoring + reverse proxy
+# VPS Debian — VPN + monitoring + reverse proxy
 # Renseigner ansible_host avant déploiement (Bloc 8 → NEXT_STEPS.md)
 
 # ── WireGuard (serveur) ────────────────────────────────────────────────────
@@ -25,21 +25,6 @@ wireguard_peers:
   - name: router
     public_key: "{{ vault_wg_router_pubkey }}"
     allowed_ips: 10.8.0.5/32
-
-# ── Unbound (loopback — upstream d'AdGuard) ────────────────────────────────
-unbound_config_src: files/unbound/unbound_loopback.conf   # port 5335, 127.0.0.1 uniquement
-
-# ── AdGuard (DNS filtré pour les clients WireGuard) ───────────────────────
-adguard_version: "0.107.74"
-adguard_port: 3001                                         # port 80 occupé par Traefik
-adguard_dns_port: 5353                                     # Traefik Edge prend le :53 public et forward ici
-adguard_upstream_dns: "127.0.0.1:5335"
-adguard_dns_rewrites: []
-adguard_blocking_lists:
-  - name: "Hagezi Pro+"
-    url: "https://cdn.jsdelivr.net/gh/hagezi/dns-blocklists@latest/adblock/pro.plus.txt"
-  - name: "OISD Full"
-    url: "https://big.oisd.nl/"
 
 # ── Traefik ────────────────────────────────────────────────────────────────
 traefik_acme_email: "{{ vault_admin_email }}"
@@ -92,13 +77,6 @@ gatus_endpoints:
 # ── UFW ────────────────────────────────────────────────────────────────────
 hardening_ufw_forward_policy: "ACCEPT"
 hardening_ufw_rules:
-  - port: "53"
-    proto: tcp
-    rule: allow
-  - port: "53"
-    proto: udp
-    rule: allow
-
   - port: "80"
     proto: tcp
     rule: allow

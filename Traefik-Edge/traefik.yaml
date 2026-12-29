@@ -24,11 +24,6 @@ entryPoints:
     address: ":443"
   graylog:
     address: ":12201/udp"
-  # DNS : Traefik prend le :53, AdGuard DNS écoute sur 127.0.0.1:5353
-  dns-udp:
-    address: ":53/udp"
-  dns-tcp:
-    address: ":53"
   # LDAP : LLDAP écoute sur 127.0.0.1:3890, exposé sur :389 pour Gitea/Semaphore
   ldap:
     address: ":389"
@@ -46,5 +41,5 @@ certificatesResolvers:
       dnsChallenge:
         provider: ovh
         resolvers:
-          - "1.1.1.1:53"
           - "8.8.8.8:53"
+          - "9.9.9.9:53"
