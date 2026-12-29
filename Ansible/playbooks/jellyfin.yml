@@ -22,10 +22,18 @@
         creates: /etc/apt/keyrings/jellyfin.gpg
 
     - name: Add Jellyfin apt repository
-      ansible.builtin.apt_repository:
-        repo: "deb [signed-by=/etc/apt/keyrings/jellyfin.gpg] https://repo.jellyfin.org/debian bookworm main"
-        state: present
-        filename: jellyfin
+      ansible.builtin.copy:
+        dest: /etc/apt/sources.list.d/jellyfin.sources
+        content: |
+          Types: deb
+          URIs: https://repo.jellyfin.org/debian
+          Suites: bookworm
+          Components: main
+          Architectures: amd64
+          Signed-By: /etc/apt/keyrings/jellyfin.gpg
+        owner: root
+        group: root
+        mode: '0644'
 
     - name: Install Jellyfin
       ansible.builtin.apt:
