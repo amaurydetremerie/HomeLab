@@ -89,10 +89,10 @@
       ansible.builtin.copy:
         content: |
           mirrors:
-            "docker.io":
+            docker.io:
               endpoint:
                 - "https://{{ k3s_registry_host }}"
-            "{{ k3s_registry_host }}":
+            {{ k3s_registry_host }}:
               endpoint:
                 - "https://{{ k3s_registry_host }}"
         dest: /etc/rancher/k3s/registries.yaml
@@ -184,10 +184,10 @@
       ansible.builtin.copy:
         content: |
           mirrors:
-            "docker.io":
+            docker.io:
               endpoint:
                 - "https://{{ k3s_registry_host }}"
-            "{{ k3s_registry_host }}":
+            {{ k3s_registry_host }}:
               endpoint:
                 - "https://{{ k3s_registry_host }}"
         dest: /etc/rancher/k3s/registries.yaml
@@ -217,7 +217,7 @@
           metadata:
             name: nfs
           provisioner: kubernetes.io/no-provisioner
-          volumeBindingMode: Immediate
+          volumeBindingMode: WaitForFirstConsumer
       register: sc_result
       changed_when: "'created' in sc_result.stdout or 'configured' in sc_result.stdout"
 
