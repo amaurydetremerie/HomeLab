@@ -1,5 +1,19 @@
 # Changelog
 
+## v2026.12.30-c950cd9
+
+### Nouvelles fonctionnalités
+
+- **Renovate** : suivi de tous les dépôts, mises à jour par étapes, alertes Discord
+- **K3S** : arrêt gracieux des nœuds et désactivation du swap
+- **Arr** : migration Jellyseerr → Seerr, limitation des logs Docker
+
+### Corrections
+
+- **TrueNAS** : adaptation à l'API v25.10 et v25.04, conservation du token Semaphore CI
+- **LLDAP** : accès exclusif via WireGuard, réduction des logs
+- **Ansible** : pinning des collections sur des tags GitHub exacts
+
 ## v2026.12.30-75f4cc0
 
 ### Réseau
