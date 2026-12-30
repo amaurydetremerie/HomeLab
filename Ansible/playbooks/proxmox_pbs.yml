@@ -27,6 +27,15 @@
 
   tasks:
 
+    # Sans matériel IPMI dans la VM, ce service échoue à chaque démarrage
+    - name: Désactiver openipmi
+      ansible.builtin.systemd:
+        name: openipmi
+        enabled: false
+        state: stopped
+      register: _openipmi
+      failed_when: _openipmi is failed and 'Could not find' not in _openipmi.msg | default('')
+
     # --- iSCSI (idempotent) ---
     - name: Installer open-iscsi
       ansible.builtin.apt:
@@ -110,6 +119,27 @@
         (pbs_datastores.stdout | from_json)
         | selectattr('name', 'equalto', pbs_datastore.name) | list | length == 0
       changed_when: true
+
+    # --- Rétention (seule : --tags retention) ---
+    - name: Lire les tâches de nettoyage
+      ansible.builtin.command: proxmox-backup-manager prune-job list --output-format json
+      register: pbs_prune_jobs
+      changed_when: false
+      check_mode: false
+      tags: retention
+
+    - name: Appliquer la rétention au datastore
+      ansible.builtin.command:
+        argv: >-
+          {{ ['proxmox-backup-manager', 'prune-job']
+             + (['update', _job.id] if _job else ['create', 'ansible-' ~ pbs_datastore.name, '--store', pbs_datastore.name])
+             + ['--schedule', 'daily']
+             + pbs_datastore.retention.keys() | map('regex_replace', '^', '--') | zip(pbs_datastore.retention.values() | map('string')) | flatten }}
+      vars:
+        _job: "{{ pbs_prune_jobs.stdout | from_json | selectattr('store', 'equalto', pbs_datastore.name) | first | default({}) }}"
+      when: pbs_datastore.retention.items() | list | difference(_job.items() | list) | length > 0
+      changed_when: true
+      tags: retention
 
     # --- User ansible@pbs + token (même pattern que ansible@pam sur PVE) ---
     - name: Vérifier si l'utilisateur ansible@pbs existe déjà

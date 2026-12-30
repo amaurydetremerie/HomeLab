@@ -14,6 +14,11 @@ pbs_iscsi:
 pbs_datastore:
   name: pve
   path: /mnt/iscsi-backup
+  retention:                       # une sauvegarde est gardée dès qu'une règle la retient
+    keep-last: 3
+    keep-daily: 7
+    keep-weekly: 4
+    keep-monthly: 6
 
 # Journaux (log_limits.yml -e target=pbs) — disque système de 16 Go
 log_journal_max: 200M
