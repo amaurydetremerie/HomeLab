@@ -23,11 +23,14 @@
 #   [5]  truenas_pool      → AUTO  : datasets + zvols
 #                            PAUSE*: créer/importer le pool si absent (conditionnel)
 #   [6]  truenas_shares    → AUTO  : shares NFS / SMB / iSCSI (crée le target iSCSI pour PBS)
+#   [6b] truenas_snapshots → AUTO  : instantanés + réplications vers Hades
+#                            PAUSE : créer la connexion SSH vers Hades dans l'UI
 #   [7]  proxmox_pbs       → AUTO  : iSCSI sur PBS, datastore "pve", extraction fingerprint
 #                            PAUSE : stocker le fingerprint PBS dans vault
 #   [8]  proxmox_storage   → AUTO  : second passage — ajout du storage PBS (vault rechargé)
 #   [9]  k3s               → AUTO  : K3S master + workers, ArgoCD, apps via sync waves
 #                            PAUSE*: init Vault si premier déploiement (conditionnel)
+#   [9b] notifications     → AUTO  : alertes e-mail Proxmox + PBS
 #   [10] backup            → AUTO  : jobs Proxmox (idempotent)
 #   [11] apps LXC/VM + VPS → AUTO  : services dans l'ordre de dépendance (install_services.yml)
 #
@@ -129,6 +132,24 @@
 # AUTO  : shares NFS / SMB / iSCSI (crée le target iSCSI "pbs" pour PBS)
 - import_playbook: truenas_shares.yml
 
+# ── [6b] TrueNAS — instantanés + réplications ─────────────────────────────
+# AUTO  : instantanés périodiques et réplications vers Hades (crée ce qui manque)
+# PAUSE : la connexion SSH utilisée par les réplications se crée dans l'UI
+- name: Connexion SSH pour les réplications TrueNAS
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Étape manuelle avant de continuer
+      ansible.builtin.pause:
+        prompt: |
+
+          Dans l'UI de Hermes : Credentials → Backup Credentials → SSH Connections
+          Créer la connexion vers Hades (nom attendu : ssh_connection dans host_vars/truenas_hermes.yml)
+
+          → Appuyer sur Entrée une fois la connexion créée
+
+- import_playbook: truenas_snapshots.yml
+
 # ── [7] PBS — iSCSI + datastore + fingerprint ─────────────────────────────
 # AUTO  : connexion iSCSI, format disque, mount, création datastore "pve", fingerprint
 # PAUSE : stocker vault_pbs_fingerprint dans vault
@@ -143,6 +164,10 @@
 # AUTO  : K3S master + workers, Helm, ArgoCD, toutes les apps via sync waves
 # PAUSE*: init Vault si premier déploiement (conditionnel)
 - import_playbook: k3s.yml
+
+# ── [9b] Alertes e-mail Proxmox + PBS ─────────────────────────────────────
+# AUTO  : à faire avant les jobs de backup, qui utilisent ces notifications
+- import_playbook: proxmox_notifications.yml
 
 # ── [10] Backup jobs Proxmox ──────────────────────────────────────────────
 # AUTO  : 3 jobs max par host (ansible-local / ansible-critical / ansible-non_critical)
