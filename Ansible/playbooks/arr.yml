@@ -10,6 +10,7 @@
 # Utilisation :
 #   ansible-playbook playbooks/arr.yml              # déploiement complet
 #   ansible-playbook playbooks/arr.yml --tags configure  # liaisons inter-services uniquement
+#   ansible-playbook playbooks/arr.yml --tags compose -e arr_services="profilarr jellyglance"  # ces conteneurs seulement
 
 - name: Deploy arr stack
   hosts: arr
@@ -83,7 +84,7 @@
         src: templates/arr/docker-compose.yml.j2
         dest: "{{ arr_config_base }}/docker-compose.yml"
         mode: '0644'
-      notify: Restart arr stack
+      tags: compose
 
     - name: Deploy Homer config (.home)
       ansible.builtin.template:
@@ -92,6 +93,7 @@
         mode: '0644'
       vars:
         homer_domain: "wiserisk.home"
+      tags: compose
 
     - name: Deploy Homer config (.be)
       ansible.builtin.template:
@@ -100,6 +102,7 @@
         mode: '0644'
       vars:
         homer_domain: "wiserisk.be"
+      tags: compose
 
     - name: Deploy ebook-router script
       ansible.builtin.template:
@@ -117,13 +120,14 @@
 
     - name: Start arr stack
       ansible.builtin.command:
-        cmd: docker compose up -d --pull=always
+        cmd: "docker compose up -d --pull=always {{ arr_services | default('') }}"
         chdir: "{{ arr_config_base }}"
       register: compose_up
       changed_when: >
         'Started' in compose_up.stdout or
         'Created' in compose_up.stdout or
         'Pulled' in compose_up.stdout
+      tags: compose
 
     # ── Wait for readiness ─────────────────────────────────────────────────────
 
