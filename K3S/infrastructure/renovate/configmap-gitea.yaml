@@ -8,13 +8,14 @@ data:
     module.exports = {
       platform: 'gitea',
       endpoint: 'https://git.wiserisk.be/api/v1',
+      gitAuthor: 'Renovate <renovate@wiserisk.be>',
       onboarding: false,
       requireConfig: 'required',
-      repositories: [
-        'wiserisk/HomeLab',
-        'wiserisk/HLabMonitor',
-        'wiserisk/HLabMonitor-UI',
-      ],
+      // Tous les dépôts du compte ; sans renovate.json, un dépôt est ignoré (requireConfig)
+      autodiscover: true,
+      autodiscoverFilter: ['wiserisk/*'],
+      // Déclenche l'alerte Discord (webhook « PR assignée » créé par gitea.yml)
+      assignees: ['wiserisk'],
       registryAliases: {
         'docker.io': 'registry.k3s.wiserisk.be',
       },

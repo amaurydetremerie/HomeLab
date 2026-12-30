@@ -12,6 +12,17 @@
       "enabled": false
     },
     {
+      "description": "Une PR par version majeure : ces logiciels ne permettent pas d'en sauter une",
+      "matchPackageNames": ["nextcloud", "mongo", "mysql", "graylog/graylog", "sonarqube"],
+      "separateMultipleMajor": true,
+      "prBodyNotes": ["**Mise à jour par étapes** : fusionner les PR dans l'ordre des versions, sans en sauter. Sauvegarder et vérifier que le service marche entre chaque."]
+    },
+    {
+      "description": "Graylog : une PR par version mineure aussi (6.1, 6.2, 6.3, 7.0…)",
+      "matchPackageNames": ["graylog/graylog"],
+      "separateMultipleMinor": true
+    },
+    {
       "matchPackageNames": ["flaresolverr/flaresolverr"],
       "automerge": true,
       "automergeType": "branch",

@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: renovate-config-github
+  namespace: renovate
+data:
+  config.js: |
+    module.exports = {
+      platform: 'github',
+      gitAuthor: 'Renovate <renovate@wiserisk.be>',
+      onboarding: false,
+      requireConfig: 'required',
+      // Tous les dépôts du compte ; sans renovate.json, un dépôt est ignoré (requireConfig)
+      autodiscover: true,
+      // Sauf les miroirs de Gitea : même liste que gitea_github_mirrors (Ansible)
+      autodiscoverFilter: ['amaurydetremerie/!(HomeLab|HLabMonitor|HLabMonitor-UI)'],
+      assignees: ['amaurydetremerie'],
+    };

@@ -6,6 +6,7 @@
 # Prérequis vault :
 #   vault_gitea_smtp_password
 #   vault_gitea_secret_key, vault_gitea_internal_token  (générer : openssl rand -hex 32)
+#   vault_gitea_renovate_discord_webhook  (facultatif : mises à jour de Renovate sur Discord)
 #
 # Config : host_vars/gitea.yml
 # Template : playbooks/templates/gitea/app.ini.j2
@@ -237,6 +238,48 @@
         status_code: [200, 201]
       when: item.json | selectattr('remote_address', 'equalto', 'https://github.com/' + item.item.github_repo + '.git') | list | length == 0
       loop: "{{ gitea_push_mirrors.results }}"
+      no_log: true
+
+    # Webhook du compte : couvre tous ses dépôts. Gitea ne filtre pas les PR par auteur :
+    # Renovate assigne les siennes (K3S/infrastructure/renovate), seul événement envoyé.
+    # Type slack (Discord l'accepte avec /slack) : un webhook discord créé par l'API ne part jamais
+    # (https://github.com/go-gitea/gitea/pull/40907)
+    - name: Get existing account webhooks
+      ansible.builtin.uri:
+        url: "http://localhost:{{ gitea_port }}/api/v1/user/hooks"
+        url_username: "{{ gitea_admin_user }}"
+        url_password: "{{ vault_gitea_admin_password }}"
+        force_basic_auth: true
+        status_code: 200
+      register: gitea_hooks
+      when: gitea_renovate_discord_webhook | length > 0
+      no_log: true
+
+    - name: Announce Renovate updates on Discord
+      vars:
+        _url: "{{ gitea_renovate_discord_webhook }}/slack"
+        _hook: "{{ gitea_hooks.json | default([]) | selectattr('type', 'equalto', 'slack') | selectattr('events', 'contains', 'pull_request_assign') | list | first | default({}) }}"
+      ansible.builtin.uri:
+        url: "http://localhost:{{ gitea_port }}/api/v1/user/hooks{{ '/' ~ _hook.id if _hook else '' }}"
+        method: "{{ 'PATCH' if _hook else 'POST' }}"
+        url_username: "{{ gitea_admin_user }}"
+        url_password: "{{ vault_gitea_admin_password }}"
+        force_basic_auth: true
+        body_format: json
+        body:
+          type: slack
+          active: true
+          events: [pull_request_assign]
+          config:
+            url: "{{ _url }}"
+            channel: renovate                               # exigé par Gitea, ignoré par Discord
+            content_type: json
+            username: Renovate
+        status_code: [200, 201]
+      when:
+        - gitea_renovate_discord_webhook | length > 0
+        - (_hook.config | default({})).url | default('') != _url
+      changed_when: true
       no_log: true
 
     - name: Add wiserisk SSH public key to Gitea

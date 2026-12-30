@@ -30,8 +30,12 @@ hardening_ufw_rules:
 gitea_lldap_host: 10.8.0.1                                    # VPS par WireGuard : LDAP n'est pas chiffré
 gitea_lldap_port: 389
 
+# ── Mises à jour de Renovate sur Discord (tous les dépôts) ─────────────────────
+gitea_renovate_discord_webhook: "{{ vault_gitea_renovate_discord_webhook | default('') }}"
+
 # ── Push mirrors GitHub ────────────────────────────────────────────────────────
 # Ajouter ici les repos Gitea à mirrorer automatiquement vers GitHub
+# (et les exclure de Renovate : K3S/infrastructure/renovate/configmap-github.yaml)
 gitea_github_mirrors:
   - local_repo: HomeLab
     github_repo: amaurydetremerie/HomeLab
