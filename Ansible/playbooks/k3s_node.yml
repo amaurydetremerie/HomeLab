@@ -1,0 +1,148 @@
+---
+# Réglages des nœuds K3S : espace disque, arrêt propre et swap. Un nœud à la fois (workers d'abord).
+# À lancer une fois : ensuite les nœuds se débrouillent seuls, rien à relancer.
+#
+# Espace disque :
+#   Images inutilisées                 kubelet, après 3 jours ou dès 80 % de disque
+#   Anciens noyaux et paquets          unattended-upgrades, chaque jour (garde le noyau précédent)
+#   Cache apt                          apt, chaque semaine
+#   Journaux système                   journald, 200 Mo
+#   Journaux des conteneurs            kubelet, par défaut 5 fichiers de 10 Mo
+#   Fichiers d'ArgoCD et du runner     sizeLimit dans leurs valeurs Helm (K3S/)
+#
+# Arrêt propre (qm shutdown, arrêt de Flash) : le kubelet arrête les pods et démonte NFS avant l'extinction.
+#   Délai                              120 s, dont 20 s gardées pour les pods critiques
+#   logind                             doit accorder au moins ce délai (unattended-upgrades le limite à 30 s)
+#   Proxmox                            down=240 sur les deux VM (host_vars/proxmox_flash.yml)
+#
+# Swap désactivé : recommandé par Kubernetes, et les secrets montés en mémoire ne peuvent pas finir sur le disque.
+#
+# Playbook à part : modifier k3s.yml ou group_vars/k3s* déclenche un déploiement K3S complet par la CI.
+# Si le réglage du kubelet change, le service K3S redémarre ; les conteneurs continuent de tourner.
+#
+#   ansible-playbook playbooks/k3s_node.yml
+#   ansible-playbook playbooks/k3s_node.yml --limit k3s_workers
+
+- name: Configure K3S nodes
+  hosts: k3s_workers:k3s_masters
+  gather_facts: false
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  tasks:
+    - name: Configure image cleanup
+      ansible.builtin.copy:
+        dest: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-disk.conf
+        content: |
+          apiVersion: kubelet.config.k8s.io/v1beta1
+          kind: KubeletConfiguration
+          imageMaximumGCAge: 72h
+          imageGCHighThresholdPercent: 80
+          imageGCLowThresholdPercent: 70
+        owner: root
+        group: root
+        mode: '0600'
+      notify: Restart K3S
+
+    - name: Create logind drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/logind.conf.d
+        state: directory
+        mode: '0755'
+
+    # « zz » : lu après unattended-upgrades-logind-maxdelay.conf, qui fixe 30 s
+    - name: Allow enough time for shutdown
+      ansible.builtin.copy:
+        dest: /etc/systemd/logind.conf.d/zz-k3s-shutdown.conf
+        content: |
+          [Login]
+          InhibitDelayMaxSec=120
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Reload logind
+
+    - name: Configure graceful shutdown
+      ansible.builtin.copy:
+        dest: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d/20-shutdown.conf
+        content: |
+          apiVersion: kubelet.config.k8s.io/v1beta1
+          kind: KubeletConfiguration
+          shutdownGracePeriod: 120s
+          shutdownGracePeriodCriticalPods: 20s
+        owner: root
+        group: root
+        mode: '0600'
+      notify: Restart K3S
+
+    - name: Remove swap from fstab
+      ansible.builtin.replace:
+        path: /etc/fstab
+        regexp: '^([^#\n]\S*\s+\S+\s+swap\s.*)$'
+        replace: '# \1'
+      notify: Reload systemd
+
+    - name: Check active swap
+      ansible.builtin.command: swapon --show --noheadings
+      register: _swap
+      changed_when: false
+      check_mode: false
+
+    - name: Turn swap off
+      ansible.builtin.command: swapoff -a
+      when: _swap.stdout | length > 0
+      changed_when: true
+
+    - name: Configure package and kernel cleanup
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/52clean-cache
+        content: |
+          APT::Periodic::CleanInterval "7";
+          Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+          Unattended-Upgrade::Remove-Unused-Dependencies "true";
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Restart now if needed
+      ansible.builtin.meta: flush_handlers
+
+    - name: Wait for node to be Ready
+      ansible.builtin.command: >-
+        k3s kubectl wait --for=condition=Ready --timeout=15s
+        node/{{ 'k3s-master' if 'k3s_masters' in group_names else 'k3s-worker-01' }}
+      register: _node
+      until: _node.rc == 0
+      retries: 12
+      delay: 5
+      changed_when: false
+      delegate_to: "{{ groups['k3s_masters'] | first }}"
+
+    - name: Check that the kubelet will delay shutdown
+      ansible.builtin.command: systemd-inhibit --list --no-pager
+      register: _inhibit
+      when: not ansible_check_mode
+      until: "'kubelet' in _inhibit.stdout"
+      retries: 6
+      delay: 5
+      changed_when: false
+
+  # Ordre voulu : logind d'abord, le kubelet lit son délai au démarrage
+  handlers:
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Reload logind
+      ansible.builtin.command: systemctl kill --signal=HUP systemd-logind
+
+    - name: Restart K3S
+      ansible.builtin.systemd:
+        name: "{{ 'k3s' if 'k3s_masters' in group_names else 'k3s-agent' }}"
+        state: restarted
+
+- name: Limit system logs
+  ansible.builtin.import_playbook: log_limits.yml
+  vars:
+    target: k3s_workers:k3s_masters
+    log_journal_max: 200M

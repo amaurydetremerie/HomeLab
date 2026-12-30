@@ -178,7 +178,7 @@ proxmox_vms:
     balloon: 8192
     ostype: l26
     onboot: true
-    startup: "order=2"
+    startup: "order=2,down=240"                         # laisse au kubelet le temps d'arrêter les pods (k3s_node.yml)
     boot: "order=scsi0;ide2"
     net:
       net0: "virtio=BC:24:11:40:2D:22,bridge=vmbr1,firewall=1"
@@ -197,7 +197,7 @@ proxmox_vms:
     balloon: 8192
     ostype: l26
     onboot: true
-    startup: "order=2"
+    startup: "order=2,down=240"                         # laisse au kubelet le temps d'arrêter les pods (k3s_node.yml)
     boot: "order=scsi0;ide2"
     net:
       net0: "virtio=BC:24:11:1F:47:EB,bridge=vmbr1,firewall=1"
