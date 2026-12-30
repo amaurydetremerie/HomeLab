@@ -36,6 +36,7 @@
 #   Master seul : ansible-playbook playbooks/k3s.yml --tags master
 #   Workers :     ansible-playbook playbooks/k3s.yml --tags workers
 #   ArgoCD :      ansible-playbook playbooks/k3s.yml --tags argocd  (cluster déjà up)
+#   Valeurs Helm d'ArgoCD seules : ansible-playbook playbooks/k3s.yml --tags argocd_helm
 
 # =========================================================
 # Play 1 — K3S server (master)
@@ -226,6 +227,7 @@
         src: "{{ playbook_dir }}/../../K3S/infrastructure/argocd/Helm/"
         dest: /tmp/argocd-helm/
         mode: preserve
+      tags: argocd_helm
 
     - name: Copy argocd namespace manifest
       ansible.builtin.copy:
@@ -251,6 +253,7 @@
         --timeout 10m
       register: helm_result
       changed_when: "'has been upgraded' in helm_result.stdout or 'has been deployed' in helm_result.stdout"
+      tags: argocd_helm
 
     - name: Wait for ArgoCD server rollout
       ansible.builtin.command: >
@@ -350,16 +353,8 @@
         group: root
         mode: "0644"
 
-    - name: Display ArgoCD admin password
-      ansible.builtin.command: >
-        kubectl -n argocd get secret argocd-initial-admin-secret
-        -o jsonpath="{.data.password}"
-      register: argocd_password
-      changed_when: false
-      failed_when: false
-
-    - name: Show ArgoCD initial admin password
+    # Le mot de passe n'est pas affiché : la sortie est conservée par Semaphore
+    - name: Show how to read ArgoCD initial admin password
       ansible.builtin.debug:
         msg: >-
-          ArgoCD admin password :
-          {{ argocd_password.stdout | b64decode if argocd_password.stdout else 'secret not found (already rotated?)' }}
+          kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' | base64 -d

@@ -56,6 +56,9 @@ argo-cd:
           lockRepo: false
 
   repoServer:
+    # ArgoCD n'efface pas ses fichiers temporaires : au-delà de la limite, le pod est recréé
+    emptyDir:
+      sizeLimit: 2Gi
     volumes:
       - name: custom-tools
         emptyDir: {}

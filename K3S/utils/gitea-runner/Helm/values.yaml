@@ -17,6 +17,14 @@ actions:
     replicas: 1
     dind:
       tag: "29.5.2-dind"
+      extraVolumeMounts:
+        - name: docker-data
+          mountPath: /var/lib/docker
+    # Images et conteneurs des jobs : au-delà de la limite, le pod est recréé et repart de zéro
+    extraVolumes:
+      - name: docker-data
+        emptyDir:
+          sizeLimit: 8Gi
     runner:
       config: |
         log:
