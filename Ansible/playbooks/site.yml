@@ -164,6 +164,7 @@
 # AUTO  : K3S master + workers, Helm, ArgoCD, toutes les apps via sync waves
 # PAUSE*: init Vault si premier déploiement (conditionnel)
 - import_playbook: k3s.yml
+- import_playbook: k3s_node.yml
 
 # ── [9b] Alertes e-mail Proxmox + PBS ─────────────────────────────────────
 # AUTO  : à faire avant les jobs de backup, qui utilisent ces notifications

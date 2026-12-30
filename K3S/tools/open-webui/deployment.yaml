@@ -7,6 +7,8 @@ metadata:
   namespace: open-webui
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: open-webui
@@ -17,7 +19,7 @@ spec:
     spec:
       containers:
         - name: open-webui
-          image: ghcr.io/open-webui/open-webui:0.8.12
+          image: ghcr.io/open-webui/open-webui:0.11.4
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8080
@@ -49,7 +51,7 @@ spec:
     spec:
       containers:
         - name: open-terminal
-          image: ghcr.io/open-webui/open-terminal:0.11.34
+          image: ghcr.io/open-webui/open-terminal:0.19.4
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000

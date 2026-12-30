@@ -36,6 +36,7 @@ stringData:
           target_label: instance
         - target_label: __address__
           replacement: blackbox-exporter.monitoring.svc.cluster.local:9115
+    # Viser la page finale : la sonde n’envoie plus l’identifiant après une redirection
     - job_name: 'blackbox-authelia'
       metrics_path: /probe
       params:
@@ -44,15 +45,15 @@ stringData:
         - targets:
           - https://qbittorrent.wiserisk.be
           - https://arr.wiserisk.be
-          - https://sonarr.wiserisk.be
-          - https://radarr.wiserisk.be
-          - https://prowlarr.wiserisk.be
+          - https://sonarr.wiserisk.be/login
+          - https://radarr.wiserisk.be/login
+          - https://prowlarr.wiserisk.be/login
           - https://profilarr.wiserisk.be
           - https://shelfmark.wiserisk.be
           - https://calibre.wiserisk.be
           - https://jellyseerr.wiserisk.be
-          - https://hermes.wiserisk.be
-          - https://hades.wiserisk.be
+          - https://hermes.wiserisk.be/ui/
+          - https://hades.wiserisk.be/ui/
           - https://hermes.syncthing.wiserisk.be
           - https://hades.syncthing.wiserisk.be
           - https://wireguard.vps.wiserisk.be

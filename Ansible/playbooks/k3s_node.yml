@@ -1,6 +1,9 @@
 ---
-# Réglages des nœuds K3S : espace disque, arrêt propre et swap. Un nœud à la fois (workers d'abord).
+# Réglages des nœuds K3S : registre d'images, espace disque, arrêt propre et swap. Un nœud à la fois (workers d'abord).
 # À lancer une fois : ensuite les nœuds se débrouillent seuls, rien à relancer.
+#
+# Registre d'images (K3S/infrastructure/registry) : garde une copie locale de Docker Hub.
+#   Joint en interne (.home) ; l'adresse publique (.be, par le VPS) puis Docker Hub servent de secours.
 #
 # Espace disque :
 #   Images inutilisées                 kubelet, après 3 jours ou dès 80 % de disque
@@ -18,7 +21,7 @@
 # Swap désactivé : recommandé par Kubernetes, et les secrets montés en mémoire ne peuvent pas finir sur le disque.
 #
 # Playbook à part : modifier k3s.yml ou group_vars/k3s* déclenche un déploiement K3S complet par la CI.
-# Si le réglage du kubelet change, le service K3S redémarre ; les conteneurs continuent de tourner.
+# Si le réglage du kubelet ou du registre change, le service K3S redémarre ; les conteneurs continuent de tourner.
 #
 #   ansible-playbook playbooks/k3s_node.yml
 #   ansible-playbook playbooks/k3s_node.yml --limit k3s_workers
@@ -30,6 +33,28 @@
   serial: 1
   any_errors_fatal: true
   tasks:
+    - name: Configure registry mirrors
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/registries.yaml
+        content: |
+          mirrors:
+            docker.io:
+              endpoint:
+                - https://registry.k3s.wiserisk.home
+                - https://registry.k3s.wiserisk.be
+            registry.k3s.wiserisk.be:
+              endpoint:
+                - https://registry.k3s.wiserisk.home
+                - https://registry.k3s.wiserisk.be
+          configs:
+            registry.k3s.wiserisk.home:
+              tls:
+                insecure_skip_verify: true  # certificat par défaut du Traefik interne
+        owner: root
+        group: root
+        mode: '0644'
+      notify: Restart K3S
+
     - name: Configure image cleanup
       ansible.builtin.copy:
         dest: /var/lib/rancher/k3s/agent/etc/kubelet.conf.d/10-disk.conf

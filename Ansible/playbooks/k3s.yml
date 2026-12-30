@@ -7,8 +7,8 @@
 #       • /mnt/Hermes/K3S-Secure → PVs Vault (vault-pv + unseal-pv)
 #
 # Séquence :
-#   1. Master  : K3S server + nfs-common + Helm + kustomize + registry mirror
-#   2. Workers : rejoignent le cluster + registry mirror
+#   1. Master  : K3S server + nfs-common + Helm + kustomize
+#   2. Workers : rejoignent le cluster
 #   3. Master  : StorageClass nfs + ArgoCD (Helm) + app-of-apps
 #      → ArgoCD sync wave 0  : argocd-manifest (config ArgoCD)
 #      → ArgoCD sync wave 1  : kube-system (CoreDNS custom)
@@ -28,8 +28,7 @@
 #   ait créé le traefik-pvc (condition nécessaire). K3S fait alors helm upgrade traefik.
 #   ArgoCD wave 3 gère uniquement : PV/PVC, IngressRoute dashboard, Middleware.
 #
-# Note registry mirror : actif sur les nœuds dès ce playbook, mais fonctionnel
-#   (proxy Docker Hub) uniquement après Vault unsealed + registry déployée (wave 2).
+# Registre local d'images et réglages des nœuds : k3s_node.yml
 #
 # Usage :
 #   Tout :        ansible-playbook playbooks/k3s.yml
@@ -48,14 +47,8 @@
   tags: master
   vars:
     kustomize_version: "5.4.3"
-    k3s_registry_host: registry.k3s.wiserisk.be
   environment:
     KUBECONFIG: /etc/rancher/k3s/k3s.yaml
-  handlers:
-    - name: Restart K3S
-      ansible.builtin.systemd:
-        name: k3s
-        state: restarted
   tasks:
 
     - name: Install dependencies
@@ -79,33 +72,6 @@
         state: started
 
     - name: Wait for K3S node to be Ready
-      ansible.builtin.command: kubectl get nodes
-      register: nodes_status
-      retries: 20
-      delay: 10
-      until: nodes_status.rc == 0
-      changed_when: false
-
-    - name: Configure K3S registry mirrors
-      ansible.builtin.copy:
-        content: |
-          mirrors:
-            docker.io:
-              endpoint:
-                - "https://{{ k3s_registry_host }}"
-            {{ k3s_registry_host }}:
-              endpoint:
-                - "https://{{ k3s_registry_host }}"
-        dest: /etc/rancher/k3s/registries.yaml
-        owner: root
-        group: root
-        mode: "0644"
-      notify: Restart K3S
-
-    - name: Apply registry config (flush handlers now)
-      ansible.builtin.meta: flush_handlers
-
-    - name: Wait for K3S to be Ready after registry restart
       ansible.builtin.command: kubectl get nodes
       register: nodes_status
       retries: 20
@@ -143,13 +109,6 @@
   gather_facts: false
   become: true
   tags: workers
-  vars:
-    k3s_registry_host: registry.k3s.wiserisk.be
-  handlers:
-    - name: Restart K3S agent
-      ansible.builtin.systemd:
-        name: k3s-agent
-        state: restarted
   tasks:
 
     - name: Install dependencies
@@ -180,22 +139,6 @@
         name: k3s-agent
         enabled: true
         state: started
-
-    - name: Configure K3S registry mirrors
-      ansible.builtin.copy:
-        content: |
-          mirrors:
-            docker.io:
-              endpoint:
-                - "https://{{ k3s_registry_host }}"
-            {{ k3s_registry_host }}:
-              endpoint:
-                - "https://{{ k3s_registry_host }}"
-        dest: /etc/rancher/k3s/registries.yaml
-        owner: root
-        group: root
-        mode: "0644"
-      notify: Restart K3S agent
 
 # =========================================================
 # Play 3 — ArgoCD bootstrap (sur master)
