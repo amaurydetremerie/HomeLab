@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.30-2835613
+
+### Correctifs
+
+- **Monitoring** : rendu des CRDs Prometheus via Helm au lieu du plugin Vault
+
 ## v2026.12.30-b700a65
 
 ### Dépendances
