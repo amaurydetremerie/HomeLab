@@ -1,5 +1,27 @@
 # Changelog
 
+## v2026.12.30-75f4cc0
+
+### Réseau
+- DNS public pour les clients WireGuard
+- Traefik-Edge : équilibrage entre les tunnels (p2c)
+
+### Stockage
+- PBS : rétention déclarée, OpenIPMI désactivé
+- NFS Proxmox épinglé à v4.2
+
+### Infrastructure
+- K3S : limitation de l'utilisation disque
+- JellyGlance migré vers la nouvelle image
+- Site.yml : snapshots TrueNAS et notifications Proxmox
+
+### CI/CD
+- Renovate : exécution Gitea-only avec token valide
+- CI : validation multi-commits et correction du filtre Traefik
+
+### Documentation
+- Home Assistant : playbook en préparation
+
 ## v2026.12.29-56cfd50
 
 ### K3S
