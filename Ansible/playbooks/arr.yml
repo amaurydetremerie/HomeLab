@@ -50,13 +50,16 @@
         state: present
         update_cache: true
 
-    - name: Configure Docker daemon (registry mirror)
+    # log-opts ne vaut que pour les conteneurs créés après : -e arr_services="--force-recreate" pour les recréer tous
+    - name: Configure Docker daemon (registry mirror, log limits)
       ansible.builtin.copy:
         dest: /etc/docker/daemon.json
         content: |
           {
             "registry-mirrors": ["http://registry.k3s.wiserisk.home"],
-            "insecure-registries": ["registry.k3s.wiserisk.home"]
+            "insecure-registries": ["registry.k3s.wiserisk.home"],
+            "log-driver": "json-file",
+            "log-opts": { "max-size": "10m", "max-file": "3" }
           }
         mode: '0644'
       notify: Restart Docker
@@ -67,6 +70,16 @@
         enabled: true
         state: started
 
+    # Docker limite lui-même ses journaux
+    - name: Remove logrotate rule for Docker logs
+      ansible.builtin.file:
+        path: /etc/logrotate.d/docker-containers
+        state: absent
+
+    # Avant de créer les conteneurs, pour qu'ils prennent les réglages de Docker
+    - name: Restart Docker now if needed
+      ansible.builtin.meta: flush_handlers
+
     # ── Config directories ─────────────────────────────────────────────────────
 
     - name: Create arr config directories
@@ -75,7 +88,10 @@
         state: directory
         # Données PostgreSQL : à ne pas ouvrir aux autres utilisateurs
         mode: "{{ '0700' if item == 'jellyglance-db' else '0755' }}"
-      loop: [sonarr, radarr, prowlarr, bazarr, profilarr, jellyseerr, homer, homer-be, calibre-web-automated, calibre-library, shelfmark, ebooks-ingest, ebooks-staging, kcc-in, arr-scripts, jellyglance, jellyglance-backups, jellyglance-db]
+        # Seerr tourne avec l'utilisateur 1000, sans PUID
+        owner: "{{ '1000' if item == 'seerr' else omit }}"
+        group: "{{ '1000' if item == 'seerr' else omit }}"
+      loop: [sonarr, radarr, prowlarr, bazarr, profilarr, seerr, homer, homer-be, calibre-web-automated, calibre-library, shelfmark, ebooks-ingest, ebooks-staging, kcc-in, arr-scripts, jellyglance, jellyglance-backups, jellyglance-db]
 
     # ── Deploy ─────────────────────────────────────────────────────────────────
 
@@ -120,7 +136,7 @@
 
     - name: Start arr stack
       ansible.builtin.command:
-        cmd: "docker compose up -d --pull=always {{ arr_services | default('') }}"
+        cmd: "docker compose up -d --pull=always --remove-orphans {{ arr_services | default('') }}"
         chdir: "{{ arr_config_base }}"
       register: compose_up
       changed_when: >
@@ -151,7 +167,7 @@
         port: 6767
         timeout: 60
 
-    - name: Wait for Jellyseerr
+    - name: Wait for Seerr
       ansible.builtin.wait_for:
         port: 5055
         timeout: 60

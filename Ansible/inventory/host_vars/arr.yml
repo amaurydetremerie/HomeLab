@@ -65,10 +65,3 @@ hardening_ufw_rules:
   - port: "3000"
     proto: tcp
     rule: allow
-
-# ── Journaux (log_limits.yml) ──────────────────────────────────────────────
-log_rotate_files:
-  - name: docker-containers
-    path: /var/lib/docker/containers/*/*-json.log
-    maxsize: 20M
-    rotate: 3

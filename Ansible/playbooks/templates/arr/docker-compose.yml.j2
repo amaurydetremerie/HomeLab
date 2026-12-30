@@ -90,15 +90,23 @@ services:
       - {{ arr_config_base }}/profilarr:/config
     restart: unless-stopped
 
-  jellyseerr:
-    image: fallenbagel/jellyseerr:latest
-    container_name: jellyseerr
+  seerr:
+    # Suite de Jellyseerr — adresse gardée : jellyseerr.wiserisk.*
+    image: ghcr.io/seerr-team/seerr:latest
+    container_name: seerr
+    init: true
     environment:
       TZ: "{{ arr_tz }}"
     ports:
       - "5055:5055"
     volumes:
-      - {{ arr_config_base }}/jellyseerr:/app/config
+      - {{ arr_config_base }}/seerr:/app/config
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:5055/api/v1/settings/public || exit 1"]
+      start_period: 20s
+      timeout: 3s
+      interval: 15s
+      retries: 3
     restart: unless-stopped
 
   calibre-web-automated:
@@ -143,10 +151,9 @@ services:
       - /bin/bash
       - -c
       - |
-        echo 'deb http://archive.debian.org/debian bullseye main contrib non-free' > /etc/apt/sources.list
-        echo 'deb http://archive.debian.org/debian-security bullseye-security main contrib non-free' >> /etc/apt/sources.list
-        apt-get -o Acquire::Check-Valid-Until=false update
-        apt-get install -y -qq inotify-tools procps unrar libarchive-tools p7zip-rar
+        sed -i 's/^Components: main$$/Components: main contrib non-free/' /etc/apt/sources.list.d/debian.sources
+        apt-get update -qq
+        apt-get install -y -qq --no-install-recommends inotify-tools procps unrar libarchive-tools 7zip-rar
         exec bash /scripts/kcc-worker.sh
     volumes:
       - {{ arr_config_base }}/arr-scripts:/scripts:ro
