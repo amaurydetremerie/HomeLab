@@ -23,7 +23,7 @@ spec:
             name: graylog-config
       containers:
         - name: graylog
-          image: graylog/graylog:6.2.14
+          image: graylog/graylog:6.3.15
           env:
             - name: GRAYLOG_PASSWORD_SECRET
               value: <path:k3s/data/graylog-stack#password>

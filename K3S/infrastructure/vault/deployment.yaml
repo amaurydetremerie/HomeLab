@@ -42,7 +42,7 @@ spec:
             runAsUser: 0
       containers:
         - name: vault
-          image: hashicorp/vault:1.21.4
+          image: hashicorp/vault:2.2.3
           imagePullPolicy: IfNotPresent
           command: ["/bin/sh", "-c"]
           args:
