@@ -1,5 +1,10 @@
 # Changelog
 
+## v2026.12.30-093788d
+
+### Dépendances
+- Graylog mis à jour vers 7.2
+
 ## v2026.12.30-4a7e501
 
 ### Mises à jour
