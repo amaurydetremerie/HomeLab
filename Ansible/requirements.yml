@@ -1,10 +1,16 @@
 ---
+# Versions exactes, prises sur GitHub et non sur Galaxy (piraté en décembre 2026).
+# Avant d'en changer une : comparer au tag GitHub.
+# Semaphore garde les collections de Debian (ansible-core 2.14) : lancer les playbooks Proxmox depuis WSL.
 collections:
-  - name: community.general
-    version: ">=9.0.0"
-  - name: community.proxmox              # demande ansible-core >= 2.17 et la bibliothèque Python proxmoxer >= 2.3
-    version: ">=2.1.0,<3.0.0"
-  - name: community.docker
-    version: ">=3.0.0"
+  - name: https://github.com/ansible-collections/community.general.git
+    type: git
+    version: 11.2.1
+  - name: https://github.com/ansible-collections/ansible.posix.git
+    type: git
+    version: 2.1.0
+  - name: https://github.com/ansible-collections/community.proxmox.git   # ansible-core >= 2.17, proxmoxer >= 2.3
+    type: git
+    version: 2.1.0
 
 roles: []
