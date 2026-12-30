@@ -1,5 +1,12 @@
 # Changelog
 
+## v2026.12.30-924fe64
+
+### Dépendances
+- Open WebUI mis à jour en 0.14 (slim)
+- HLabMonitor mis à jour en 0.0.23
+- FlareSolverr épinglé
+
 ## v2026.12.30-093788d
 
 ### Dépendances
