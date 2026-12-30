@@ -5,6 +5,8 @@ metadata:
   namespace: registry-system
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: docker-registry
@@ -15,15 +17,18 @@ spec:
     spec:
       containers:
         - name: docker-registry
-          image: registry:2.8.3
+          image: registry:3.1.5
           ports:
             - containerPort: 5000
+          env:
+            - name: OTEL_TRACES_EXPORTER  # sinon la v3 cherche un collecteur de traces
+              value: none
           volumeMounts:
             - name: registry-data
               mountPath: /var/lib/registry
               subPath: registry
             - name: registry-config
-              mountPath: /etc/docker/registry/config.yml
+              mountPath: /etc/distribution/config.yml
               subPath: config.yml
       volumes:
         - name: registry-data

@@ -11,12 +11,12 @@ actions:
   init:
     image:
       repository: alpine
-      tag: "3.19"
+      tag: "3.25"
 
   statefulset:
     replicas: 1
     dind:
-      tag: "29.5.2-dind"
+      tag: "29.10.2-dind"
       extraVolumeMounts:
         - name: docker-data
           mountPath: /var/lib/docker

@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: proxmox-exporter
-          image: prompve/prometheus-pve-exporter:3.5.2
+          image: prompve/prometheus-pve-exporter:3.12.0
           ports:
             - containerPort: 9221
           volumeMounts:

@@ -17,10 +17,10 @@ spec:
     spec:
       containers:
         - name: librespeed
-          image: ghcr.io/librespeed/speedtest:5.3.3
+          image: ghcr.io/librespeed/speedtest:6.3.3
           imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 80
+            - containerPort: 8080
           env:
             - name: MODE
               value: standalone

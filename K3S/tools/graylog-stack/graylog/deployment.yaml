@@ -4,6 +4,8 @@ metadata:
   name: graylog
   namespace: graylog-stack
 spec:
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: graylog
@@ -21,7 +23,7 @@ spec:
             name: graylog-config
       containers:
         - name: graylog
-          image: graylog/graylog:6.1.5
+          image: graylog/graylog:6.1.16
           env:
             - name: GRAYLOG_PASSWORD_SECRET
               value: <path:k3s/data/graylog-stack#password>

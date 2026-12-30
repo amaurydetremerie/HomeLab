@@ -17,7 +17,7 @@ spec:
             runAsGroup: 33
           containers:
             - name: nextcloud-cron
-              image: nextcloud:35.0.2-apache
+              image: nextcloud:35.0.4-apache
               command:
                 - /bin/sh
                 - -c

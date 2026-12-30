@@ -3,7 +3,10 @@
   "extends": ["config:recommended"],
   "ignorePaths": ["DEPRECATED/**"],
   "kubernetes": {
-    "fileMatch": ["^K3S/.+\\.yaml$"]
+    "managerFilePatterns": ["/^K3S/.+\\.yaml$/"]
+  },
+  "argocd": {
+    "managerFilePatterns": ["/^K3S/monitoring/Config/.+\\.yaml$/"]
   },
   "packageRules": [
     {
@@ -21,6 +24,21 @@
       "description": "Graylog : une PR par version mineure aussi (6.1, 6.2, 6.3, 7.0…)",
       "matchPackageNames": ["graylog/graylog"],
       "separateMultipleMinor": true
+    },
+    {
+      "description": "Nextcloud 35 accepte MySQL 8.4 et 9.7, pas la série 26",
+      "matchPackageNames": ["mysql"],
+      "allowedVersions": "<10"
+    },
+    {
+      "description": "Graylog 7 s'arrête à MongoDB 8 ; MongoDB 9 ne part que de la 8.0 ou de la 8.3",
+      "matchPackageNames": ["mongo"],
+      "allowedVersions": "<8.1"
+    },
+    {
+      "description": "Suit la version de K3S (1.32)",
+      "matchPackageNames": ["registry.k8s.io/kube-state-metrics/kube-state-metrics"],
+      "allowedVersions": "<2.17"
     },
     {
       "matchPackageNames": ["flaresolverr/flaresolverr"],

@@ -4,6 +4,8 @@ metadata:
   name: mongodb
   namespace: graylog-stack
 spec:
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: mongodb
@@ -14,7 +16,7 @@ spec:
     spec:
       containers:
         - name: mongodb
-          image: mongo:6.0.20
+          image: mongo:6.0.28
           ports:
             - containerPort: 27017
           volumeMounts:

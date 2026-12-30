@@ -7,6 +7,8 @@ metadata:
   namespace: nextcloud
 spec:
   replicas: 1
+  strategy:
+    type: Recreate
   selector:
     matchLabels:
       app: nextcloud
@@ -17,7 +19,7 @@ spec:
     spec:
       containers:
         - name: nextcloud
-          image: nextcloud:35.0.2-apache
+          image: nextcloud:35.0.4-apache
           ports:
             - containerPort: 80
           volumeMounts:
