@@ -21,19 +21,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
 
       - id: check
         shell: bash
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
-          CHANGED=$(git diff --name-only HEAD~1 HEAD)
+          # Tous les commits du push ; à défaut (nouvelle branche, historique réécrit), le dernier
+          git cat-file -e "${BEFORE}^{commit}" 2>/dev/null || BEFORE=HEAD~1
+          CHANGED=$(git diff --name-only "$BEFORE" HEAD)
           echo "Changed files:"
           echo "$CHANGED"
 
           detect() {
             local key="$1"; shift
             for pattern in "$@"; do
-              if echo "$CHANGED" | grep -qE "$pattern"; then
+              if grep -qE "$pattern" <<< "$CHANGED"; then
                 echo "${key}=true" >> "$GITHUB_OUTPUT"
                 return
               fi
@@ -42,7 +46,7 @@ jobs:
           }
 
           detect traefik       '^Ansible/playbooks/traefik\.yml' \
-                               '^Traefik/(?!\.)'
+                               '^Traefik/[^.]'
           detect traefik_edge  '^Ansible/playbooks/traefik_edge\.yml' \
                                '^Traefik-Edge/'
           detect vps           '^Ansible/playbooks/vps\.yml' \
