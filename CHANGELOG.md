@@ -1,5 +1,11 @@
 # Changelog
 
+## v2026.12.30-2c19ce8
+
+### Dépendances
+
+- Graylog 7.0
+
 ## v2026.12.30-cf97843
 
 ### Dépendances
