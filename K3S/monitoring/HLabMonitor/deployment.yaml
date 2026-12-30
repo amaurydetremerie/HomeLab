@@ -4,7 +4,7 @@ metadata:
   name: hlabmonitor
   namespace: hlabmonitor
 spec:
-  replicas: 1
+  replicas: 0
   selector:
     matchLabels:
       app: hlabmonitor
@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: hlabmonitor
-          image: wiserisk/hlabmonitor:0.0.21
+          image: wiserisk/hlabmonitor:0.0.23
           env:
             - name: DEBUG_MODE
               value: "true"
