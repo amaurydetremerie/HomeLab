@@ -48,3 +48,32 @@
          item.password is defined and item.password | length > 0)
       delegate_to: localhost
       become: false
+
+    # Le module ci-dessus ignore les options de montage et ne modifie pas un storage existant
+    # Seul : --tags nfs. Pris en compte au prochain montage (redémarrage du nœud)
+    - name: Lire les storages
+      ansible.builtin.uri:
+        url: "https://{{ ansible_host }}:8006/api2/json/storage"
+        headers:
+          Authorization: "PVEAPIToken=ansible@pam!ansible={{ proxmox_api_token_secret }}"
+        validate_certs: false
+      register: _storages
+      check_mode: false
+      tags: nfs
+
+    - name: Fixer les options de montage NFS
+      ansible.builtin.uri:
+        url: "https://{{ ansible_host }}:8006/api2/json/storage/{{ item.name }}"
+        method: PUT
+        headers:
+          Authorization: "PVEAPIToken=ansible@pam!ansible={{ proxmox_api_token_secret }}"
+        body_format: form-urlencoded
+        body:
+          options: "{{ item.options }}"
+        validate_certs: false
+      loop: "{{ proxmox_storages | selectattr('options', 'defined') }}"
+      loop_control:
+        label: "{{ item.name }} ({{ item.options }})"
+      when: (_storages.json.data | selectattr('storage', 'equalto', item.name) | first | default({})).options | default('') != item.options
+      changed_when: true
+      tags: nfs

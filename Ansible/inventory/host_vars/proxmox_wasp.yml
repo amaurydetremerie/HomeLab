@@ -22,6 +22,7 @@ proxmox_storages:
     type: nfs
     server: 10.100.0.10
     export: /mnt/Hermes/Seedbox
+    options: vers=4.2                                       # sans version fixée, un montage peut retomber en NFS v3
     path: /mnt/pve/SeedBox
     content: [snippets]
 
@@ -29,6 +30,7 @@ proxmox_storages:
     type: nfs
     server: 10.100.0.10
     export: /mnt/Hermes/Git
+    options: vers=4.2                                       # sans version fixée, un montage peut retomber en NFS v3
     path: /mnt/pve/Git
     content: [snippets]
 
