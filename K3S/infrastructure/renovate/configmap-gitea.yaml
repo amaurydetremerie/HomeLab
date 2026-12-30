@@ -8,7 +8,6 @@ data:
     module.exports = {
       platform: 'gitea',
       endpoint: 'https://git.wiserisk.be/api/v1',
-      token: '<path:k3s/data/renovate#gitea>',
       onboarding: false,
       requireConfig: 'required',
       repositories: [

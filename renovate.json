@@ -1,15 +1,21 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:base"],
+  "extends": ["config:recommended"],
+  "ignorePaths": ["DEPRECATED/**"],
   "kubernetes": {
-    "fileMatch": ["K3S/.+\\.yaml$"]
+    "fileMatch": ["^K3S/.+\\.yaml$"]
   },
   "packageRules": [
+    {
+      "description": "Collections Ansible : à comparer au tag GitHub à la main (Galaxy piraté le 07/12/2026)",
+      "matchManagers": ["ansible-galaxy"],
+      "enabled": false
+    },
     {
       "matchPackageNames": ["flaresolverr/flaresolverr"],
       "automerge": true,
       "automergeType": "branch",
-      "pinDigest": true
+      "pinDigests": true
     },
     {
       "matchUpdateTypes": ["major"],
