@@ -1,5 +1,10 @@
 # Changelog
 
+## v2026.12.30-b700a65
+
+### Dépendances
+- Mise à jour de toutes les dépendances sans contraintes de chemin de mise à niveau
+
 ## v2026.12.30-c950cd9
 
 ### Nouvelles fonctionnalités
