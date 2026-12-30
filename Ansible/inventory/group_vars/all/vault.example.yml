@@ -27,7 +27,6 @@ vault_truenas_hermes_api_key: ""
 vault_truenas_hades_api_key: ""
 
 # Mot de passe du compte SMB (défini librement)
-vault_truenas_hermes_smb_password: ""
 
 # ── PBS ───────────────────────────────────────────────────────────────────
 # Token API PBS — généré par proxmox_pbs.yml (proxmox-backup-manager user token create ansible@pbs ansible)

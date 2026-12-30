@@ -22,6 +22,8 @@
   vars:
     wgui_data_dir: /var/lib/wireguard-ui
     wgui_bin: /usr/local/bin/wireguard-ui
+    # DNS donné aux appareils : public, car le VPS n'en a plus et le tunnel ne mène pas aux AdGuard
+    wireguard_ui_dns: ["9.9.9.9", "8.8.8.8"]
   tasks:
     - name: Create wireguard-ui data directory
       ansible.builtin.file:
@@ -76,6 +78,7 @@
         owner: root
         group: root
         mode: '0600'
+      tags: dns
       notify:
         - Reload systemd
         - Restart wireguard-ui
@@ -113,6 +116,35 @@
         mode: '0600'
         force: true
       notify: Restart wireguard-ui
+
+    # WGUI_DNS ne sert qu'à la création de ce fichier : ensuite il faut le modifier
+    - name: Check wireguard-ui global settings
+      ansible.builtin.stat:
+        path: "{{ wgui_data_dir }}/db/server/global_settings.json"
+      register: wgui_settings_file
+      tags: dns
+
+    - name: Read wireguard-ui global settings
+      ansible.builtin.slurp:
+        src: "{{ wgui_data_dir }}/db/server/global_settings.json"
+      register: wgui_settings
+      when: wgui_settings_file.stat.exists
+      tags: dns
+
+    - name: Set DNS given to VPN clients
+      ansible.builtin.copy:
+        content: "{{ wgui_current | combine({'dns_servers': wireguard_ui_dns}) | to_nice_json }}"
+        dest: "{{ wgui_data_dir }}/db/server/global_settings.json"
+        owner: root
+        group: root
+        mode: '0600'
+      vars:
+        wgui_current: "{{ wgui_settings.content | b64decode | from_json }}"
+      when:
+        - wgui_settings_file.stat.exists
+        - wgui_current.dns_servers != wireguard_ui_dns
+      notify: Restart wireguard-ui
+      tags: dns
 
     - name: Seed wireguard-ui Ansible-managed peers
       ansible.builtin.template:
