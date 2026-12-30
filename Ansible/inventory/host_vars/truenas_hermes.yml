@@ -65,8 +65,6 @@ truenas_nfs_shares:
 # --- iSCSI (PBS) ---
 truenas_iscsi:
   portal_ip: "10.100.0.10"
-  portal_port: 3260
-  initiator_auth_network: ["10.0.0.80/32"]    # PBS VM
   extent_name: pbs
   extent_disk: "zvol/Hermes/ISCI/pbs"
   target_name: pbs

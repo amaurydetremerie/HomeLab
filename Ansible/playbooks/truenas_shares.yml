@@ -188,8 +188,7 @@
         body_format: json
         body:
           listen:
-            - ip: "{{ truenas_iscsi.portal_ip }}"
-              port: "{{ truenas_iscsi.portal_port }}"
+            - ip: "{{ truenas_iscsi.portal_ip }}"   # port : réglage global d'iSCSI (3260), refusé ici par l'API 25.04
           comment: ansible
         validate_certs: false
         status_code: [200]
@@ -229,7 +228,6 @@
         body_format: json
         body:
           initiators: []
-          auth_network: "{{ truenas_iscsi.initiator_auth_network }}"
           comment: "{{ truenas_iscsi.extent_name }}"
         validate_certs: false
         status_code: [200]
@@ -327,7 +325,7 @@
           groups:
             - portal: "{{ iscsi_portal_id | int }}"
               initiator: "{{ iscsi_initiator_id | int }}"
-              auth_method: NONE
+              authmethod: NONE
         validate_certs: false
         status_code: [200]
       register: created_target
