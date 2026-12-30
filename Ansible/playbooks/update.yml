@@ -110,22 +110,25 @@
       check_mode: false
       delegate_to: "{{ truenas_api_from }}"
 
-    - name: Check for TrueNAS update
+    - name: Check for TrueNAS update (API 25.10 minimum)
       ansible.builtin.uri:
-        url: "{{ truenas_api_base }}/update/check_available"
-        method: POST
+        url: "{{ truenas_api_base }}/update/status"
         headers: "{{ truenas_api_headers }}"
-        body_format: json
-        body: {}
         validate_certs: false
-      register: truenas_update
-      check_mode: false            # lecture seule, malgré le POST
+      register: truenas_status
+      check_mode: false
       delegate_to: "{{ truenas_api_from }}"
+
+    # Redémarrage en attente : l'API le signale comme une erreur
+    - name: Set update state
+      ansible.builtin.set_fact:
+        truenas_new_version: "{{ ((truenas_status.json.status or {}).new_version | default({}, true)).version | default('') }}"
+        truenas_error: "{{ (truenas_status.json.error or {}).errname | default('') }}"
 
     - name: Report available updates
       ansible.builtin.debug:
         msg:
-          - "TrueNAS : {{ truenas_update.json.version | default('à jour') if truenas_update.json.status == 'AVAILABLE' else truenas_update.json.status }}"
+          - "TrueNAS : {{ truenas_error or truenas_new_version or 'à jour' }}"
           - "Apps à mettre à jour : {{ truenas_apps.json | selectattr('upgrade_available') | map(attribute='name') | join(', ') | default('aucune', true) }}"
 
     - name: Read replications
@@ -151,7 +154,7 @@
       when:
         - not ansible_check_mode
         - update_truenas_system | default(false) | bool
-        - truenas_update.json.status in ['AVAILABLE', 'REBOOT_REQUIRED']
+        - truenas_new_version | length > 0 or truenas_error == 'EREBOOTREQUIRED'
       block:
         - name: Read running version
           ansible.builtin.uri:
@@ -163,7 +166,7 @@
 
         - name: Download and install update
           ansible.builtin.uri:
-            url: "{{ truenas_api_base }}/update/update"
+            url: "{{ truenas_api_base }}/update/run"
             method: POST
             headers: "{{ truenas_api_headers }}"
             body_format: json
@@ -171,7 +174,7 @@
               reboot: false
             validate_certs: false
           register: update_job
-          when: truenas_update.json.status == 'AVAILABLE'
+          when: truenas_new_version | length > 0
           delegate_to: "{{ truenas_api_from }}"
 
         - name: Wait for update to finish
@@ -184,14 +187,14 @@
           until: update_status.json is defined and update_status.json[0].state in ['SUCCESS', 'FAILED', 'ABORTED']
           retries: 120
           delay: 30
-          when: truenas_update.json.status == 'AVAILABLE'
+          when: truenas_new_version | length > 0
           delegate_to: "{{ truenas_api_from }}"
 
         - name: Check that update succeeded
           ansible.builtin.assert:
             that: update_status.json[0].state == 'SUCCESS'
             fail_msg: "TrueNAS sur {{ inventory_hostname }} : {{ update_status.json[0].error | default('') }}"
-          when: truenas_update.json.status == 'AVAILABLE'
+          when: truenas_new_version | length > 0
 
         - name: Reboot TrueNAS
           ansible.builtin.uri:
