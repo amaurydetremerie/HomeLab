@@ -85,10 +85,6 @@ hardening_ufw_rules:
     proto: tcp
     rule: allow
 
-  - port: "389"
-    proto: tcp
-    rule: allow
-
   - port: "2222"
     proto: tcp
     rule: allow
@@ -101,7 +97,7 @@ hardening_ufw_rules:
     proto: udp
     rule: allow
 
-  - from_ip: "10.8.0.0/24"
+  - from_ip: "10.8.0.0/24"                                # dont LDAP (389) : jamais ouvert à Internet, non chiffré
     rule: allow
 
 # ── Journaux (log_limits.yml) ──────────────────────────────────────────────

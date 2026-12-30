@@ -27,7 +27,7 @@ hardening_ufw_rules:
     rule: allow
 
 # ── LLDAP ─────────────────────────────────────────────────────────────────────
-gitea_lldap_host: lldap.vps.wiserisk.be
+gitea_lldap_host: 10.8.0.1                                    # VPS par WireGuard : LDAP n'est pas chiffré
 gitea_lldap_port: 389
 
 # ── Push mirrors GitHub ────────────────────────────────────────────────────────

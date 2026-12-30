@@ -189,6 +189,26 @@
       when: "'lldap' not in gitea_auth_list.stdout"
       no_log: true
 
+    # « auth list » ne montre pas l'adresse : réécrite à chaque passage
+    - name: Set LLDAP address
+      ansible.builtin.command:
+        argv:
+          - gitea
+          - admin
+          - auth
+          - update-ldap
+          - --id
+          - "{{ gitea_auth_list.stdout | regex_search('(?m)^(\\d+)\\s+lldap\\s', '\\1') | first }}"
+          - --host
+          - "{{ gitea_lldap_host }}"
+          - --port
+          - "{{ gitea_lldap_port }}"
+          - -c
+          - /etc/gitea/app.ini
+      become_user: git
+      when: "'lldap' in gitea_auth_list.stdout"
+      changed_when: false
+
     - name: Get existing push mirrors
       ansible.builtin.uri:
         url: "http://localhost:{{ gitea_port }}/api/v1/repos/{{ gitea_admin_user }}/{{ item.local_repo }}/push_mirrors"
