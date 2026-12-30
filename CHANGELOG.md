@@ -1,5 +1,14 @@
 # Changelog
 
+## v2026.12.30-cf97843
+
+### Dépendances
+
+- MongoDB 8
+- Graylog 6.3
+- Grafana 13
+- Vault 2.2
+
 ## v2026.12.30-2835613
 
 ### Correctifs
