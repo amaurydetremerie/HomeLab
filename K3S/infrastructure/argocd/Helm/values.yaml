@@ -71,7 +71,7 @@ argo-cd:
         subPath: argocd-vault-plugin
     initContainers:
       - name: download-tools
-        image: alpine:3.8
+        image: alpine:3.25
         command: [sh, -c]
         env:
           - name: AVP_VERSION
