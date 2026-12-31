@@ -1,32 +1,60 @@
 http:
   services:
-    adguard-local:
+    adguard-flash:
+      loadBalancer:
+        servers:
+          - url: "http://10.0.0.191:80"
+    adguard-wasp:
       loadBalancer:
         servers:
           - url: "http://10.0.0.181:80"
 
   routers:
-    adguard:
-      rule: "Host(`adguard.wiserisk.be`)"
+    adguard-flash:
+      rule: "Host(`flash.adguard.wiserisk.be`)"
       entryPoints:
         - "web"
       middlewares:
         - "security@file"
         - "compression@file"
-      service: "adguard-local@file"
-    adguard-local:
-      rule: "Host(`adguard.wiserisk.home`)"
+      service: "adguard-flash@file"
+    adguard-flash-local:
+      rule: "Host(`flash.adguard.wiserisk.home`)"
       entryPoints:
         - "web"
       middlewares:
         - "redirect-to-https@file"
       service: "noop@internal"
-    adguard-local-secure:
-      rule: "Host(`adguard.wiserisk.home`)"
+    adguard-flash-local-secure:
+      rule: "Host(`flash.adguard.wiserisk.home`)"
       entryPoints:
         - "websecure"
       middlewares:
         - "security@file"
         - "compression@file"
-      service: "adguard-local@file"
+      service: "adguard-flash@file"
+      tls: {}
+    adguard-wasp:
+      rule: "Host(`wasp.adguard.wiserisk.be`)"
+      entryPoints:
+        - "web"
+      middlewares:
+        - "security@file"
+        - "compression@file"
+      service: "adguard-wasp@file"
+    adguard-wasp-local:
+      rule: "Host(`wasp.adguard.wiserisk.home`)"
+      entryPoints:
+        - "web"
+      middlewares:
+        - "redirect-to-https@file"
+      service: "noop@internal"
+    adguard-wasp-local-secure:
+      rule: "Host(`wasp.adguard.wiserisk.home`)"
+      entryPoints:
+        - "websecure"
+      middlewares:
+        - "security@file"
+        - "compression@file"
+      service: "adguard-wasp@file"
       tls: {}

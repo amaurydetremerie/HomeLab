@@ -1,26 +1,69 @@
+# Une adresse par nœud : une requête peut arriver sur l'un ou l'autre Traefik,
+# qui la passe à celui demandé (appelé par son IP, voir traefik-dashboard)
 http:
+  services:
+    traefik-flash:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: "http://10.0.0.192"
+    traefik-wasp:
+      loadBalancer:
+        passHostHeader: false
+        servers:
+          - url: "http://10.0.0.182"
+
   routers:
-    traefik:
-      rule: "Host(`traefik.wiserisk.be`)"
+    traefik-dashboard:
+      rule: "Host(`10.0.0.182`) || Host(`10.0.0.192`)"
+      entryPoints:
+        - "web"
+      service: "api@internal"
+    traefik-flash:
+      rule: "Host(`flash.traefik.wiserisk.be`)"
       entryPoints:
         - "web"
       middlewares:
         - "security@file"
         - "compression@file"
-      service: "api@internal"
-    traefik-local:
-      rule: "Host(`traefik.wiserisk.home`)"
+      service: "traefik-flash@file"
+    traefik-flash-local:
+      rule: "Host(`flash.traefik.wiserisk.home`)"
       entryPoints:
         - "web"
       middlewares:
         - "redirect-to-https@file"
       service: "noop@internal"
-    traefik-secure-local:
-      rule: "Host(`traefik.wiserisk.home`)"
+    traefik-flash-local-secure:
+      rule: "Host(`flash.traefik.wiserisk.home`)"
       entryPoints:
         - "websecure"
       middlewares:
         - "security@file"
         - "compression@file"
-      service: "api@internal"
+      service: "traefik-flash@file"
+      tls: {}
+    traefik-wasp:
+      rule: "Host(`wasp.traefik.wiserisk.be`)"
+      entryPoints:
+        - "web"
+      middlewares:
+        - "security@file"
+        - "compression@file"
+      service: "traefik-wasp@file"
+    traefik-wasp-local:
+      rule: "Host(`wasp.traefik.wiserisk.home`)"
+      entryPoints:
+        - "web"
+      middlewares:
+        - "redirect-to-https@file"
+      service: "noop@internal"
+    traefik-wasp-local-secure:
+      rule: "Host(`wasp.traefik.wiserisk.home`)"
+      entryPoints:
+        - "websecure"
+      middlewares:
+        - "security@file"
+        - "compression@file"
+      service: "traefik-wasp@file"
       tls: {}

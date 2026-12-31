@@ -11,6 +11,8 @@ tls:
             - "*.vps.wiserisk.be"
             - "*.k3s.wiserisk.be"
             - "*.syncthing.wiserisk.be"
+            - "*.adguard.wiserisk.be"
+            - "*.traefik.wiserisk.be"
 
   options:
     default:
