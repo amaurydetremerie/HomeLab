@@ -1,5 +1,10 @@
 # Changelog
 
+## v2026.12.31-8d2e675
+
+### Traefik
+- Adresse dédiée par nœud pour AdGuard et Traefik
+
 ## v2026.12.30-924fe64
 
 ### Dépendances
