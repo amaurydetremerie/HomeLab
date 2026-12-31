@@ -88,7 +88,7 @@ argo-cd:
     extraContainers:
       - name: argocd-vault-plugin-helm
         command: [ /var/run/argocd/argocd-cmp-server ]
-        image: quay.io/argoproj/argocd:v2.7.9
+        image: quay.io/argoproj/argocd:v2.14.21
         imagePullPolicy: IfNotPresent
         securityContext:
           runAsNonRoot: true
@@ -108,7 +108,7 @@ argo-cd:
             mountPath: /usr/local/bin/argocd-vault-plugin
       - name: argocd-vault-plugin-kustomize
         command: [ /var/run/argocd/argocd-cmp-server ]
-        image: quay.io/argoproj/argocd:v2.7.9
+        image: quay.io/argoproj/argocd:v2.14.21
         imagePullPolicy: IfNotPresent
         securityContext:
           runAsNonRoot: true
@@ -128,7 +128,7 @@ argo-cd:
             mountPath: /usr/local/bin/argocd-vault-plugin
       - name: argocd-vault-plugin
         command: [ /var/run/argocd/argocd-cmp-server ]
-        image: quay.io/argoproj/argocd:v2.7.9
+        image: quay.io/argoproj/argocd:v2.14.21
         imagePullPolicy: IfNotPresent
         securityContext:
           runAsNonRoot: true
