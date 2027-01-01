@@ -53,7 +53,7 @@ spec:
     spec:
       containers:
         - name: open-terminal
-          image: ghcr.io/open-webui/open-terminal:0.19.4
+          image: ghcr.io/open-webui/open-terminal:0.19.5
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 8000
